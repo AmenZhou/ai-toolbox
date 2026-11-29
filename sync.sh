@@ -13,9 +13,9 @@ CURSOR_RULES="$HOME/.cursorrules"
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 
-info()    { echo "  [ok] "; }
-warn()    { echo "  [!!] "; }
-section() { echo; echo "──  ──"; }
+info()    { echo "  [ok] $*"; }
+warn()    { echo "  [!!] $*"; }
+section() { echo; echo "── $* ──"; }
 
 backup() {
   local target="$1"
