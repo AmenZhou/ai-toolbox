@@ -158,7 +158,10 @@ echo "5. Installed skill sync"
 if [ -f "$SKILL_INSTALLED" ]; then
   ok "installed SKILL.md exists (~/.claude/skills/)"
   # The source holds placeholders; compare the installed copy with the filled-in source.
-  if cmp -s <("$(dirname "$SKILL_SRC")/../../fill.sh" "$SKILL_SRC" -) "$SKILL_INSTALLED" 2>/dev/null; then
+  FILL="$(dirname "$SKILL_SRC")/../../fill.sh"
+  if ! "$FILL" "$SKILL_SRC" - >/dev/null 2>&1; then
+    fail "fill.sh failed — is local.env set up? (see local.env.example)"
+  elif cmp -s <("$FILL" "$SKILL_SRC" -) "$SKILL_INSTALLED" 2>/dev/null; then
     ok "installed SKILL.md matches ai-toolbox source"
   else
     fail "installed SKILL.md is stale — run: cd $HOME/apps/ai-toolbox && ./sync.sh"

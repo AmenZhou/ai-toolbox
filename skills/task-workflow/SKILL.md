@@ -124,10 +124,12 @@ executor from the file count, because one file can be a whole deck. **Descriptio
    or "my approval" becomes `human`. "Finish with no review comments" means the last review step gets
    `until: no comments`. If an installed skill already covers a step, name it in that step's `do`. Put recurring
    rules in `## Rules`, and set `mode: gated` if a step publishes, posts, deploys or deletes.
-2. Show it, and save it after a yes. Before changing an existing template, copy it to `_old/<name>.v<N>.md`,
-   then raise `version` by 1. Plans already written are not changed. ai-toolbox is a public repo: in the
-   source, write the home folder and the GitLab host and user as the `@@`-wrapped placeholders the other
-   source templates use, never the real values. Then fill the synced copy with
+2. Show it, and save it after a yes. Work on the source files, never the synced copy. Before changing an
+   existing template, copy its source file to `_old/<name>.v<N>.md`, then raise `version` by 1. Plans
+   already written are not changed. ai-toolbox is a public repo: in the source, write the home folder and
+   the GitLab host and user as the `@@`-wrapped placeholders the other source templates use, never the
+   real values; `@@HOME@@/apps/ai-toolbox/leak-check.sh <each source file you changed or added>` must
+   say clean before you go on. Then fill each changed or new source file into the synced copy with
    `@@HOME@@/apps/ai-toolbox/fill.sh <source file> <synced copy file>` (not the full sync.sh).
 3. When a finished task's owner comments or Improvement Suggestions say "next time, do X", offer to add X to
    the template.

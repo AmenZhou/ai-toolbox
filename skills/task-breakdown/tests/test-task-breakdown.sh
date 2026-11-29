@@ -115,7 +115,10 @@ echo ""
 echo "11. sync.sh mirrors"
 for mirror in "$CLAUDE_MIRROR" "$GEMINI_MIRROR"; do
   if [ -f "$mirror" ]; then
-    if diff -q "$SKILL_SRC" "$mirror" >/dev/null 2>&1; then ok "$mirror is byte-identical to source"; else fail "$mirror differs from source — run sync.sh"; fi
+    # The source holds placeholders; compare with the filled-in source.
+    FILL="$(dirname "$SKILL_SRC")/../../fill.sh"
+    if ! "$FILL" "$SKILL_SRC" - >/dev/null 2>&1; then fail "fill.sh failed — is local.env set up? (see local.env.example)"
+    elif cmp -s <("$FILL" "$SKILL_SRC" -) "$mirror"; then ok "$mirror is byte-identical to the filled-in source"; else fail "$mirror differs from the filled-in source — run sync.sh"; fi
   else
     fail "$mirror not found"
   fi

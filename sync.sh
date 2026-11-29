@@ -19,9 +19,9 @@ CURSOR_RULES="$HOME/.cursorrules"
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 
-info()    { echo "  [ok] "; }
-warn()    { echo "  [!!] "; }
-section() { echo; echo "──  ──"; }
+info()    { echo "  [ok] $*"; }
+warn()    { echo "  [!!] $*"; }
+section() { echo; echo "── $* ──"; }
 
 backup() {
   local target="$1"
@@ -30,6 +30,17 @@ backup() {
     mv "$target" "$bak"
     warn "Backed up existing $(basename "$target") → $bak"
   fi
+}
+
+# Copy a whole skill folder (scripts, tests, references) with every file filled in, marked
+# .filled-copy so every sync replaces it in full. Used where a link to the source folder used to
+# be: such a link would show the placeholders. The new copy is built first and replaces the old
+# link or folder only once complete, so a failed fill leaves the old one in place.
+copy_skill_dir() {
+  local dest="${2%/}"
+  "$FILL" "$1" "$dest.syncing"
+  rm -rf "$dest"
+  mv "$dest.syncing" "$dest"
 }
 
 # Concatenate all *.md files in $INSTRUCTIONS_DIR into a single string,
@@ -69,15 +80,18 @@ for skill_file in "$SKILLS_DIR"/*.md; do
   "$FILL" "$skill_file" "$skill_dest/SKILL.md"
   skill_count=$((skill_count + 1))
 done
-# Directory-format skills (*/SKILL.md) — copy SKILL.md into place.
-# A link straight to the source would show the placeholders, so links are replaced by filled copies.
+# Directory-format skills (*/SKILL.md) — fill SKILL.md into place. A skill installed as a link to
+# its source folder becomes a full filled copy (and stays one), so it keeps its other files.
 for skill_dir in "$SKILLS_DIR"/*/; do
   [[ -f "$skill_dir/SKILL.md" ]] || continue
   skill_name="$(basename "$skill_dir")"
   skill_dest="$CLAUDE_SKILLS/$skill_name"
-  [[ -L "$skill_dest" ]] && rm "$skill_dest"
-  mkdir -p "$skill_dest"
-  "$FILL" "$skill_dir/SKILL.md" "$skill_dest/SKILL.md"
+  if [[ -L "$skill_dest" || -f "$skill_dest/.filled-copy" ]]; then
+    copy_skill_dir "$skill_dir" "$skill_dest"
+  else
+    mkdir -p "$skill_dest"
+    "$FILL" "$skill_dir/SKILL.md" "$skill_dest/SKILL.md"
+  fi
   skill_count=$((skill_count + 1))
 done
 info "~/.claude/skills/ — installed $skill_count skill(s) from $SKILLS_DIR"
@@ -130,8 +144,8 @@ info "~/.gemini/GEMINI.md written"
 
 section "Hermes"
 
-# Skills: symlinks to the filled copies in ~/.claude/skills/<name> (a link to the source
-# would show the placeholders)
+# Flat *.md skills → symlink to ~/.claude/skills/<name> (the installed copy)
+# Directory skills → full filled copy of the source folder (a link would show the placeholders)
 HERMES_SKILLS="$HERMES_DIR/skills"
 mkdir -p "$HERMES_SKILLS"
 skill_count=0
@@ -147,11 +161,10 @@ for skill_dir in "$SKILLS_DIR"/*/; do
   [[ -f "$skill_dir/SKILL.md" ]] || continue
   skill_name="$(basename "$skill_dir")"
   skill_dest="$HERMES_SKILLS/$skill_name"
-  rm -rf "$skill_dest"
-  ln -s "$CLAUDE_SKILLS/$skill_name" "$skill_dest"
+  copy_skill_dir "$skill_dir" "$skill_dest"
   skill_count=$((skill_count + 1))
 done
-info "~/.hermes/skills/ — installed $skill_count skill(s) as symlinks from $SKILLS_DIR"
+info "~/.hermes/skills/ — installed $skill_count skill(s) from $SKILLS_DIR"
 
 # ── Cursor ────────────────────────────────────────────────────────────────────
 
