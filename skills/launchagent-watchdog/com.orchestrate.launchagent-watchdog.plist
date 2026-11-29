@@ -9,8 +9,8 @@
   BEFORE INSTALLING — set PROJECT_DIR to your project root, then run:
 
     PROJECT_DIR="$HOME/apps/my-project"   # <-- change this
-    sed "s|/Users/haimengzhou/apps/ai-console|$PROJECT_DIR|g" \
-      skills/launchagent-watchdog/com.orchestrate.launchagent-watchdog.plist \
+    ./fill.sh skills/launchagent-watchdog/com.orchestrate.launchagent-watchdog.plist - \
+      | sed "s|$HOME/apps/ai-console|$PROJECT_DIR|g" \
       > ~/Library/LaunchAgents/com.orchestrate.launchagent-watchdog.plist
     launchctl load ~/Library/LaunchAgents/com.orchestrate.launchagent-watchdog.plist
 
@@ -32,7 +32,7 @@
   <!-- Command: invoke Claude Code with the /launchagent-watchdog skill -->
   <key>ProgramArguments</key>
   <array>
-    <string>/Users/haimengzhou/.local/bin/claude</string>
+    <string>@@HOME@@/.local/bin/claude</string>
     <string>-p</string>
     <string>/launchagent-watchdog</string>
   </array>
@@ -42,19 +42,19 @@
   <integer>1800</integer>
 
   <!--
-    WorkingDirectory: REPLACE /Users/haimengzhou/apps/ai-console with your actual project root.
+    WorkingDirectory: REPLACE @@HOME@@/apps/ai-console with your actual project root.
     The skill reads/writes .orchestrate/ relative to this directory.
   -->
   <key>WorkingDirectory</key>
-  <string>/Users/haimengzhou/apps/ai-console</string>
+  <string>@@HOME@@/apps/ai-console</string>
 
   <!-- Capture stdout to a persistent log inside the control plane -->
   <key>StandardOutPath</key>
-  <string>/Users/haimengzhou/apps/ai-console/.orchestrate/logs/launchagent-watchdog.log</string>
+  <string>@@HOME@@/apps/ai-console/.orchestrate/logs/launchagent-watchdog.log</string>
 
   <!-- Capture stderr separately for easier triage -->
   <key>StandardErrorPath</key>
-  <string>/Users/haimengzhou/apps/ai-console/.orchestrate/logs/launchagent-watchdog-err.log</string>
+  <string>@@HOME@@/apps/ai-console/.orchestrate/logs/launchagent-watchdog-err.log</string>
 
   <!-- Do not run immediately on launchctl load — wait for first interval -->
   <key>RunAtLoad</key>

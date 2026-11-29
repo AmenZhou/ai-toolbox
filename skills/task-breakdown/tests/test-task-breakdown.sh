@@ -11,12 +11,12 @@
 # task-orchestrate/tests/test-task-orchestrate.sh), plus a size ceiling and a mirror check.
 #
 # Run from anywhere:
-#   bash /Users/haimengzhou/apps/ai-toolbox/skills/task-breakdown/tests/test-task-breakdown.sh
+#   bash $HOME/apps/ai-toolbox/skills/task-breakdown/tests/test-task-breakdown.sh
 set -uo pipefail
 
 PASS=0
 FAIL=0
-SKILL_SRC="/Users/haimengzhou/apps/ai-toolbox/skills/task-breakdown/SKILL.md"
+SKILL_SRC="$HOME/apps/ai-toolbox/skills/task-breakdown/SKILL.md"
 CLAUDE_MIRROR="$HOME/.claude/skills/task-breakdown/SKILL.md"
 GEMINI_MIRROR="$HOME/.gemini/skills/task-breakdown/SKILL.md"
 MAX_LINES=200   # re-bloat guard: v3.2.0 was 879 lines; add a rule only by removing one

@@ -15,7 +15,7 @@ Creates a new git worktree for a ticket branch and registers it in the workspace
 | Input | Example | Notes |
 |-------|---------|-------|
 | `folder_name` | `ds-3` | Name for the new folder under `~/apps/` |
-| `source_repo` | `/Users/haimengzhou/apps/dsp_stress_test` | Absolute path to the source git repo |
+| `source_repo` | `@@HOME@@/apps/dsp_stress_test` | Absolute path to the source git repo |
 | `branch_name` | `feature/phase2-ds3-seed-verification` | New branch to create; follow repo's naming convention |
 
 If any input is missing, ask the user before proceeding.
@@ -31,7 +31,7 @@ which is current.** Picking the stale one gives you a worktree branched from a r
 tree disagrees with `origin`, and whose docs may assert conclusions that have since been withdrawn.
 
 Known case: `~/apps/dsp_stress_test` and `~/apps/ads_stress_test` are **both** clones of
-`git@gitlab.cloudokyo.dev:haimeng.zhou/ads_stress_test.git`. `dsp_stress_test` is canonical;
+`git@@@GITLAB_HOST@@:@@GITLAB_USER@@/ads_stress_test.git`. `dsp_stress_test` is canonical;
 `ads_stress_test` is a stale duplicate. See ai-console's `CLAUDE.md` → "Stress-test repo".
 
 Before using `<source_repo>`, confirm it is the canonical clone:
@@ -73,7 +73,7 @@ Check for errors. If the repo path doesn't exist, stop and report.
 ### Step 2 — Check target folder doesn't already exist
 
 ```bash
-ls /Users/haimengzhou/apps/<folder_name> 2>/dev/null && echo EXISTS || echo OK
+ls @@HOME@@/apps/<folder_name> 2>/dev/null && echo EXISTS || echo OK
 ```
 
 If EXISTS: stop and ask the user whether to use a different name or remove the existing folder.
@@ -81,25 +81,25 @@ If EXISTS: stop and ask the user whether to use a different name or remove the e
 ### Step 3 — Create the worktree
 
 ```bash
-git -C <source_repo> worktree add /Users/haimengzhou/apps/<folder_name> -b <branch_name> origin/main
+git -C <source_repo> worktree add @@HOME@@/apps/<folder_name> -b <branch_name> origin/main
 ```
 
 Confirm the output shows `Preparing worktree` and `HEAD is now at`.
 
 ### Step 4 — Register in workspace.local.md
 
-File: `/Users/haimengzhou/apps/ai-console/workspace.local.md`
+File: `@@HOME@@/apps/ai-console/workspace.local.md`
 
 Add a row immediately after the source repo's row:
 
 ```
-| <folder_name> (worktree) | /Users/haimengzhou/apps/<folder_name> | <same tech as source repo> | active |
+| <folder_name> (worktree) | @@HOME@@/apps/<folder_name> | <same tech as source repo> | active |
 ```
 
 ### Step 5 — Confirm
 
 Report:
-- Worktree path: `/Users/haimengzhou/apps/<folder_name>`
+- Worktree path: `@@HOME@@/apps/<folder_name>`
 - Branch: `<branch_name>` tracking `origin/main`
 - workspace.local.md updated: yes
 
@@ -111,7 +111,7 @@ To remove the worktree when done:
 
 ```bash
 # From the source repo
-git -C <source_repo> worktree remove /Users/haimengzhou/apps/<folder_name>
+git -C <source_repo> worktree remove @@HOME@@/apps/<folder_name>
 git -C <source_repo> branch -d <branch_name>
 ```
 

@@ -17,7 +17,7 @@ spec. Slides come last and are cheap to fix.
 | `assets/spec-template.md` | The spec skeleton: 11 numbered sections |
 | `scripts/check_deck.py` | The checks of Step 3. `--selftest` proves the script catches what it claims to |
 
-**Reference, read both first, never edit:** the deck `/Users/haimengzhou/apps/ai-console/obsidian/ads-dsp/slides/phishing-scan-test-results.html`
+**Reference, read both first, never edit:** the deck `@@HOME@@/apps/ai-console/obsidian/ads-dsp/slides/phishing-scan-test-results.html`
 and its spec `.../phishing-scan-test-results.spec.md`. Take the pattern and the wording style from them. Never copy their content
 into a new deck: it belongs to another project and holds private test data.
 

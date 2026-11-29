@@ -6,4 +6,4 @@ inline: false
 
 This is an alias for `/task-orchestrate`. Forward all arguments and behavior to that skill unchanged.
 
-Read and execute `/Users/haimengzhou/.claude/skills/task-orchestrate/SKILL.md` with the provided arguments.
+Read and execute `@@HOME@@/.claude/skills/task-orchestrate/SKILL.md` with the provided arguments.

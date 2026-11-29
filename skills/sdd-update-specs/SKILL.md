@@ -12,7 +12,7 @@ evidence from the source (code, task log, dated decision), never because a slide
 
 ## Target
 
-Default folder: `/Users/haimengzhou/apps/ai-console/obsidian/ads-dsp/llm-scan-service/` (README.md and
+Default folder: `@@HOME@@/apps/ai-console/obsidian/ads-dsp/llm-scan-service/` (README.md and
 specs 01 to 07). The user may name another folder; its README wins over anything written here.
 Read the README first: it defines the statuses, the building task, the source map and the data rules.
 If the folder has no README.md with a status table (`| Status | Meaning |`), stop and say so.

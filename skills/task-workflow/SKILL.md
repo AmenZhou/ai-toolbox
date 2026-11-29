@@ -13,10 +13,10 @@ by hand every time.
 
 | What | Where |
 |---|---|
-| Templates (the source) | `/Users/haimengzhou/apps/ai-toolbox/workflows/templates/<name>.md` |
+| Templates (the source) | `@@HOME@@/apps/ai-toolbox/workflows/templates/<name>.md` |
 | Old template versions | `.../workflows/templates/_old/<name>.v<N>.md`. Never offer these as templates. |
-| Synced copy | `/Users/haimengzhou/apps/ai-console/.orchestrate/workflows/templates/`, written by ai-toolbox `sync.sh`. Never edit it: change the source, then run sync. |
-| Task plans | `/Users/haimengzhou/apps/ai-console/.orchestrate/tasks/{ID}.md`, registered in `.../.orchestrate/project.md` |
+| Synced copy | `@@HOME@@/apps/ai-console/.orchestrate/workflows/templates/`, written by ai-toolbox `sync.sh` with this machine's paths filled in. Read templates from here. Never edit it: change the source, then fill the copy (Mode 2). |
+| Task plans | `@@HOME@@/apps/ai-console/.orchestrate/tasks/{ID}.md`, registered in `.../.orchestrate/project.md` |
 
 Always use these absolute paths, whatever the current directory.
 
@@ -99,7 +99,7 @@ executor from the file count, because one file can be a whole deck. **Descriptio
 
 ## Mode 1: plan a task from a template ("create a workflow for…", "use the deck workflow")
 
-1. **Match.** Read the frontmatter of each `templates/*.md` file (not `_old/`) and pick the one that fits the
+1. **Match.** Read the frontmatter of each `*.md` file in the synced copy (not `_old/`) and pick the one that fits the
    prompt. If none fits, go to Mode 2 first, then come back.
 2. **Fill the inputs** from the prompt. Turn paths and globs into absolute paths. Ask only for the inputs the
    prompt cannot give, at most 2 questions, each with a suggested default. For any input still missing, use the
@@ -125,7 +125,10 @@ executor from the file count, because one file can be a whole deck. **Descriptio
    `until: no comments`. If an installed skill already covers a step, name it in that step's `do`. Put recurring
    rules in `## Rules`, and set `mode: gated` if a step publishes, posts, deploys or deletes.
 2. Show it, and save it after a yes. Before changing an existing template, copy it to `_old/<name>.v<N>.md`,
-   then raise `version` by 1. Plans already written are not changed.
+   then raise `version` by 1. Plans already written are not changed. ai-toolbox is a public repo: in the
+   source, write the home folder and the GitLab host and user as the `@@`-wrapped placeholders the other
+   source templates use, never the real values. Then fill the synced copy with
+   `@@HOME@@/apps/ai-toolbox/fill.sh <source file> <synced copy file>` (not the full sync.sh).
 3. When a finished task's owner comments or Improvement Suggestions say "next time, do X", offer to add X to
    the template.
 

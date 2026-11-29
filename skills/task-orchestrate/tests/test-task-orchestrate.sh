@@ -8,16 +8,16 @@
 #   2. Run directly from its ai-toolbox source location (no copy needed) by pointing
 #      PROJECT_ROOT at the target project explicitly — e.g. this project no longer has
 #      an .orchestrate/tests/ copy destination (archived 2026-08-06, by design):
-#        PROJECT_ROOT=/Users/haimengzhou/apps/ai-console \
+#        PROJECT_ROOT=$HOME/apps/ai-console \
 #          bash skills/task-orchestrate/tests/test-task-orchestrate.sh
 set -euo pipefail
 
 PASS=0
 FAIL=0
 PROJECT_ROOT="${PROJECT_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
-SKILL_SRC="/Users/haimengzhou/apps/ai-toolbox/skills/task-orchestrate/SKILL.md"
+SKILL_SRC="$HOME/apps/ai-toolbox/skills/task-orchestrate/SKILL.md"
 SKILL_INSTALLED="$HOME/.claude/skills/task-orchestrate/SKILL.md"
-MONITOR_DIR="/Users/haimengzhou/apps/ai-toolbox/skills/task-orchestrate/monitor"
+MONITOR_DIR="$HOME/apps/ai-toolbox/skills/task-orchestrate/monitor"
 CURSOR_AGENT="$HOME/.local/bin/cursor-agent"
 
 ok()   { echo "  ✓ $1"; PASS=$((PASS+1)); }
@@ -157,10 +157,11 @@ echo "5. Installed skill sync"
 
 if [ -f "$SKILL_INSTALLED" ]; then
   ok "installed SKILL.md exists (~/.claude/skills/)"
-  if cmp -s "$SKILL_SRC" "$SKILL_INSTALLED" 2>/dev/null; then
+  # The source holds placeholders; compare the installed copy with the filled-in source.
+  if cmp -s <("$(dirname "$SKILL_SRC")/../../fill.sh" "$SKILL_SRC" -) "$SKILL_INSTALLED" 2>/dev/null; then
     ok "installed SKILL.md matches ai-toolbox source"
   else
-    fail "installed SKILL.md is stale — run: cd /Users/haimengzhou/apps/ai-toolbox && ./sync.sh"
+    fail "installed SKILL.md is stale — run: cd $HOME/apps/ai-toolbox && ./sync.sh"
   fi
 else
   fail "installed SKILL.md not found at $SKILL_INSTALLED"
@@ -186,7 +187,7 @@ else
   fail "cli.json missing permissions.deny array"
 fi
 
-for pattern in "Shell(rm)" "Shell(mv)" "Write(/Users/haimengzhou/apps/ai-console/.orchestrate/**)"; do
+for pattern in "Shell(rm)" "Shell(mv)" "Write($HOME/apps/ai-console/.orchestrate/**)"; do
   if grep -qF "$pattern" "$CURSOR_CLI" 2>/dev/null; then
     ok "cli.json allows: $pattern"
   else
@@ -235,8 +236,8 @@ fi
 echo ""
 echo "9. Orchestrate skill — pipeline + launchd defaults"
 
-RUN_JOB_SRC="/Users/haimengzhou/apps/ai-toolbox/skills/task-orchestrate/bin/run-job.sh"
-AGENT_EXAMPLE="/Users/haimengzhou/apps/ai-toolbox/skills/task-orchestrate/bin/agent.conf.example"
+RUN_JOB_SRC="$HOME/apps/ai-toolbox/skills/task-orchestrate/bin/run-job.sh"
+AGENT_EXAMPLE="$HOME/apps/ai-toolbox/skills/task-orchestrate/bin/agent.conf.example"
 WORKFLOW_DOC="$PROJECT_ROOT/docs/orchestrate-inbox-workflow.md"
 ENQUEUE_ANALYZER="$PROJECT_ROOT/.orchestrate/bin/enqueue-analyzer-daily.sh"
 ENQUEUE_WIKI="$PROJECT_ROOT/.orchestrate/bin/enqueue-wiki-ingest-daily.sh"
@@ -451,7 +452,7 @@ else
   fail "monitor index.html missing parseIsoUtc for History timestamps"
 fi
 
-SKILL_SRC="/Users/haimengzhou/apps/ai-toolbox/skills/task-orchestrate/SKILL.md"
+SKILL_SRC="$HOME/apps/ai-toolbox/skills/task-orchestrate/SKILL.md"
 if [[ -f "$SKILL_SRC" ]] && grep -q 'COMPLETED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"' "$SKILL_SRC"; then
   ok "Completion mandates COMPLETED_AT via date -u (no rounded placeholders)"
 else
@@ -595,7 +596,7 @@ else
   fail "run-job.sh missing startup syntax self-check"
 fi
 
-MONITOR_TEST="/Users/haimengzhou/apps/ai-toolbox/skills/task-orchestrate/monitor/tests/server.test.js"
+MONITOR_TEST="$HOME/apps/ai-toolbox/skills/task-orchestrate/monitor/tests/server.test.js"
 if [[ -f "$MONITOR_TEST" ]] && grep -q 'stale tend lock' "$MONITOR_TEST" && grep -q 'tendIssues when session limited' "$MONITOR_TEST"; then
   ok "monitor server.test.js covers stale lock + tendIssues integration"
 else

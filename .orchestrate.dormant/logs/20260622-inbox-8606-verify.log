@@ -1,5 +1,5 @@
 === Verification run 2026-06-22T23:58:24Z ===
-✓ /Users/haimengzhou/apps/ai-toolbox/skills/task-orchestrate/monitor/index.html
+✓ @@HOME@@/apps/ai-toolbox/skills/task-orchestrate/monitor/index.html
 
 ── Bug 1 (adaptive polling) ──
 860:  countdown = nextCountdown();

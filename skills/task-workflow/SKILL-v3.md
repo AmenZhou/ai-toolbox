@@ -11,9 +11,9 @@ file records each step's status, its outputs and every review comment.
 
 | What | Where |
 |---|---|
-| Templates | `/Users/haimengzhou/apps/ai-console/.orchestrate/workflows/templates/<name>.md` |
+| Templates | `@@HOME@@/apps/ai-console/.orchestrate/workflows/templates/<name>.md` |
 | Old template versions | `.../workflows/templates/_old/<name>.v<N>.md`. Never offer these as templates. |
-| Runs (progress files) | `/Users/haimengzhou/apps/ai-console/.orchestrate/workflows/runs/<YYYYMMDD-HHMMSS>-<slug>.md` |
+| Runs (progress files) | `@@HOME@@/apps/ai-console/.orchestrate/workflows/runs/<YYYYMMDD-HHMMSS>-<slug>.md` |
 
 Always use these absolute paths, whatever the current directory. The work itself goes in the run's
 `output_dir`. The run file only links to it.

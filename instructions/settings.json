@@ -13,9 +13,9 @@
       "WebFetch",
       "WebSearch",
       "Agent",
-      "Edit(/Users/haimengzhou/.claude/**)",
-      "Write(/Users/haimengzhou/.claude/**)",
-      "Read(/Users/haimengzhou/.claude/**)",
+      "Edit(@@HOME@@/.claude/**)",
+      "Write(@@HOME@@/.claude/**)",
+      "Read(@@HOME@@/.claude/**)",
       "Edit(.claude/**)",
       "Write(.claude/**)",
       "Read(.claude/**)"
@@ -165,7 +165,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/haimengzhou/.claude/hooks/wiki-research-gate.sh"
+            "command": "@@HOME@@/.claude/hooks/wiki-research-gate.sh"
           }
         ]
       },
@@ -178,19 +178,19 @@
           },
           {
             "type": "command",
-            "command": "/Users/haimengzhou/.claude/hooks/kube-pretooluse.sh"
+            "command": "@@HOME@@/.claude/hooks/kube-pretooluse.sh"
           },
           {
             "type": "command",
-            "command": "/Users/haimengzhou/.claude/hooks/pg-pretooluse.sh"
+            "command": "@@HOME@@/.claude/hooks/pg-pretooluse.sh"
           },
           {
             "type": "command",
-            "command": "/Users/haimengzhou/.claude/hooks/graphify-search-intercept.sh"
+            "command": "@@HOME@@/.claude/hooks/graphify-search-intercept.sh"
           },
           {
             "type": "command",
-            "command": "/Users/haimengzhou/.claude/hooks/restrict-paths.sh"
+            "command": "@@HOME@@/.claude/hooks/restrict-paths.sh"
           },
           {
             "type": "command",
@@ -203,7 +203,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/haimengzhou/.claude/hooks/restrict-paths.sh"
+            "command": "@@HOME@@/.claude/hooks/restrict-paths.sh"
           }
         ]
       },
@@ -212,7 +212,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/haimengzhou/.claude/hooks/ts-pretooluse.sh"
+            "command": "@@HOME@@/.claude/hooks/ts-pretooluse.sh"
           }
         ]
       },
@@ -221,7 +221,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/haimengzhou/.claude/hooks/env-verification.sh"
+            "command": "@@HOME@@/.claude/hooks/env-verification.sh"
           }
         ]
       }
@@ -244,7 +244,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/haimengzhou/.claude/hooks/stop-checkpoint.sh"
+            "command": "@@HOME@@/.claude/hooks/stop-checkpoint.sh"
           }
         ]
       }

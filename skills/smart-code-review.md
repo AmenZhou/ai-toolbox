@@ -40,7 +40,7 @@ origin_host=$(git remote get-url origin 2>/dev/null \
 
 case "$origin_host" in
   github.com|*.github.com)  platform=github ;;   # use gh
-  gitlab.com|gitlab.*)      platform=gitlab ;;   # use glab  (covers gitlab.cloudokyo.dev)
+  gitlab.com|gitlab.*)      platform=gitlab ;;   # use glab  (covers @@GITLAB_HOST@@)
   *)                        platform=local  ;;   # no PR/MR host -> local-doc fallback (Phase 4)
 esac
 echo "$platform"
@@ -50,7 +50,7 @@ Then look up the open PR/MR for the current branch on that platform:
 ```bash
 # GitHub:
 gh pr view --json title,body,url,baseRefName 2>/dev/null
-# GitLab (covers self-managed gitlab.cloudokyo.dev):
+# GitLab (covers self-managed @@GITLAB_HOST@@):
 glab mr view --output json 2>/dev/null | jq '{title, body: .description, url: .web_url, target: .target_branch}'
 ```
 (`gh`/`glab` live at `/opt/homebrew/bin` — `export PATH="/opt/homebrew/bin:$PATH"` if it's not already on PATH.)
@@ -429,7 +429,7 @@ glab api --method POST "projects/:id/merge_requests/<iid>/discussions" --hostnam
   -f position[old_path]="src/foo.ts" \
   -f position[new_line]=42                # line in the new version; use position[old_line] for a deleted line
 ```
-`<host>` is the origin host (e.g. `gitlab.cloudokyo.dev`); `glab mr note` cannot target a line, so
+`<host>` is the origin host (e.g. `@@GITLAB_HOST@@`); `glab mr note` cannot target a line, so
 positioned comments always go through `glab api`. (GitLab commands are doc-sourced in R-1 — token
 was expired at authoring time — and are embedded as-is.)
 
