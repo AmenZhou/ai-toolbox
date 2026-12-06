@@ -10,7 +10,7 @@ mode: auto
 A deck about {topic} for {audience}, at {output_dir}/{slug}.html, built from an owner-approved spec ({output_dir}/{slug}.spec.md) and drawn only from {sources}. It ends with no open review comments and the owner's yes.
 
 ## Rules
-- Use the sdd-create-deck skill (the spec-driven deck skill) for every deck step: invoke it with the Skill tool (/sdd-create-deck). It is installed at /Users/haimengzhou/.claude/skills/sdd-create-deck/ (source: /Users/haimengzhou/apps/ai-toolbox/skills/sdd-create-deck/); its deck template, spec template and check script are in that folder. Never edit the reference deck it points to.
+- Use the sdd-create-deck skill (the spec-driven deck skill) for every deck step: invoke it with the Skill tool (/sdd-create-deck). It is installed at @@HOME@@/.claude/skills/sdd-create-deck/ (source: @@HOME@@/apps/ai-toolbox/skills/sdd-create-deck/); its deck template, spec template and check script are in that folder. Never edit the reference deck it points to.
 - Every fix after a review comment uses its update mode: change the spec first, back up both files, give a changed slide a new data-edit-key, rerun the check with --before, and look at every changed slide.
 - Every number on a slide comes from the spec's numbers of record, and each of those has a source. A proposal never reads as a decision.
 - Out of scope: publishing, committing or pushing the deck; editing the sources.

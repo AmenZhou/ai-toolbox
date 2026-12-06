@@ -6,7 +6,7 @@ inputs: topic, sources, output_dir, audience
 ---
 
 ### spec [agent]
-do: Read every source in full. Write the deck spec: purpose and audience, key points, storyline (one line per slide), numbers of record with their sources. Follow Step 1 of the sdd-create-deck skill (/Users/haimengzhou/apps/ai-toolbox/skills/sdd-create-deck/SKILL.md; its files are in that folder), but skip its "stop and wait for a yes": spec-approval is that stop. After the yes, set the spec's status to approved as that skill says.
+do: Read every source in full. Write the deck spec: purpose and audience, key points, storyline (one line per slide), numbers of record with their sources. Follow Step 1 of the sdd-create-deck skill (@@HOME@@/apps/ai-toolbox/skills/sdd-create-deck/SKILL.md; its files are in that folder), but skip its "stop and wait for a yes": spec-approval is that stop. After the yes, set the spec's status to approved as that skill says.
 outputs: {output_dir}/{slug}.spec.md
 done when: Every key point names the source that proves it, and every number has a source.
 

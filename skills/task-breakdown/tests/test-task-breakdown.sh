@@ -11,12 +11,12 @@
 # task-orchestrate/tests/test-task-orchestrate.sh), plus a size ceiling and a mirror check.
 #
 # Run from anywhere:
-#   bash /Users/haimengzhou/apps/ai-toolbox/skills/task-breakdown/tests/test-task-breakdown.sh
+#   bash $HOME/apps/ai-toolbox/skills/task-breakdown/tests/test-task-breakdown.sh
 set -uo pipefail
 
 PASS=0
 FAIL=0
-SKILL_SRC="/Users/haimengzhou/apps/ai-toolbox/skills/task-breakdown/SKILL.md"
+SKILL_SRC="$HOME/apps/ai-toolbox/skills/task-breakdown/SKILL.md"
 CLAUDE_MIRROR="$HOME/.claude/skills/task-breakdown/SKILL.md"
 GEMINI_MIRROR="$HOME/.gemini/skills/task-breakdown/SKILL.md"
 MAX_LINES=200   # re-bloat guard: v3.2.0 was 879 lines; add a rule only by removing one
@@ -115,7 +115,10 @@ echo ""
 echo "11. sync.sh mirrors"
 for mirror in "$CLAUDE_MIRROR" "$GEMINI_MIRROR"; do
   if [ -f "$mirror" ]; then
-    if diff -q "$SKILL_SRC" "$mirror" >/dev/null 2>&1; then ok "$mirror is byte-identical to source"; else fail "$mirror differs from source — run sync.sh"; fi
+    # The source holds placeholders; compare with the filled-in source.
+    FILL="$(dirname "$SKILL_SRC")/../../fill.sh"
+    if ! "$FILL" "$SKILL_SRC" - >/dev/null 2>&1; then fail "fill.sh failed — is local.env set up? (see local.env.example)"
+    elif cmp -s <("$FILL" "$SKILL_SRC" -) "$mirror"; then ok "$mirror is byte-identical to the filled-in source"; else fail "$mirror differs from the filled-in source — run sync.sh"; fi
   else
     fail "$mirror not found"
   fi

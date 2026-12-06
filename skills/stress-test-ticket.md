@@ -27,5 +27,5 @@ When triggered with a ticket ID (e.g., `<ticket_id>`), invoke `task-orchestrate`
 
 ### Context
 
-- **Source Repo:** `/Users/haimengzhou/apps/dsp_stress_test`
-- **Base Directory:** `/Users/haimengzhou/apps/`
+- **Source Repo:** `@@HOME@@/apps/dsp_stress_test`
+- **Base Directory:** `@@HOME@@/apps/`

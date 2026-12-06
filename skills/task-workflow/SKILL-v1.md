@@ -12,8 +12,8 @@ A task plan from task-breakdown is used once and thrown away. A template is reus
 
 | What | Where |
 |---|---|
-| Templates | `/Users/haimengzhou/apps/ai-console/.orchestrate/workflows/templates/<name>.md` |
-| Runs (progress files) | `/Users/haimengzhou/apps/ai-console/.orchestrate/workflows/runs/<YYYYMMDD-HHMMSS>-<slug>.md` |
+| Templates | `@@HOME@@/apps/ai-console/.orchestrate/workflows/templates/<name>.md` |
+| Runs (progress files) | `@@HOME@@/apps/ai-console/.orchestrate/workflows/runs/<YYYYMMDD-HHMMSS>-<slug>.md` |
 
 Always use these absolute paths, whatever the current directory. The work itself, such as the deck or
 document, goes where the user wants it. The run file only links to it.

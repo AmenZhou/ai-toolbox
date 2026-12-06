@@ -9,7 +9,7 @@ decomposition_model_tier: sonnet
 # task-breakdown
 
 Decompose a job into right-sized units and write them as **one task-orchestrate task file**
-(`/Users/haimengzhou/apps/ai-console/.orchestrate/tasks/{ID}.md`). A later `/orch resume` → pick the
+(`@@HOME@@/apps/ai-console/.orchestrate/tasks/{ID}.md`). A later `/orch resume` → pick the
 ID → "go" runs it. Run this skill on Sonnet (`Agent(model: "sonnet")` in Claude Code): unit
 boundaries and dependencies are the part worth the premium model.
 

@@ -6,7 +6,7 @@ inputs: repo, feature, spec_dir, test_command, base_branch, push
 mode: gated
 ---
 
-<!-- Defaults: worktree = /Users/haimengzhou/apps/<repo folder name>-{slug}; branch = feature/{slug} from {base_branch}.
+<!-- Defaults: worktree = @@HOME@@/apps/<repo folder name>-{slug}; branch = feature/{slug} from {base_branch}.
      base_branch = origin/main. push = yes. spec_dir = the project's spec folder (README.md with a "| Status | Meaning |" table); if the project has none, the spec step uses spec-driven-development instead; "none" skips the specs and the spec review.
      Written 2026-11-26 from the owner's prompt: worktree, sdd specs, spec review, implementation, smart-code-review + fixes twice.
      v2 (2026-11-26, owner): commit and push the branch at the end; mode gated because the last step pushes.
@@ -21,14 +21,14 @@ mode: gated
 - If {spec_dir} is "none", specs and spec-review are skipped and recorded as "no specs", and the plan marks those phases skipped.
 - No paid model call, no live service and no shared resource (a running stack, a shared port or image name) is used without the owner's yes in spend-gate. Record the state before and restore it after.
 - A spec status follows its evidence: a new requirement is Proposed, or Decided with the owner's date; it becomes Building when code lands on the branch, and Built only after a merge to main.
-- Ask before deleting, moving or overwriting a file. No compound shell commands. Scratch files go under /Users/haimengzhou/apps/ai-console/tmp/.
+- Ask before deleting, moving or overwriting a file. No compound shell commands. Scratch files go under @@HOME@@/apps/ai-console/tmp/.
 
 ## Steps
 
 ### worktree [agent]
 executor: inline
-do: Follow the checkout-worktree skill: create the worktree /Users/haimengzhou/apps/<repo folder name>-{slug} on a new branch feature/{slug} from {base_branch} of {repo}, and register it in workspace.local.md. Stop if the folder or the branch already exists. Run {test_command} once as the baseline and record the result.
-outputs: /Users/haimengzhou/apps/<repo folder name>-{slug}
+do: Follow the checkout-worktree skill: create the worktree @@HOME@@/apps/<repo folder name>-{slug} on a new branch feature/{slug} from {base_branch} of {repo}, and register it in workspace.local.md. Stop if the folder or the branch already exists. Run {test_command} once as the baseline and record the result.
+outputs: @@HOME@@/apps/<repo folder name>-{slug}
 done when: The worktree exists on feature/{slug}, it is registered, and the baseline test result is recorded (pass count, or the failures that exist before any change).
 
 ### specs [agent]
@@ -53,23 +53,23 @@ done when: {test_command} passes with no new failure against the baseline, every
 ### code-review-1 [agent]
 executor: inline
 do: Run the smart-code-review skill on feature/{slug} against {base_branch}. When it asks where to put the findings, choose the local review document: never post to a merge request. Save it as the outputs file.
-outputs: /Users/haimengzhou/apps/ai-console/tmp/{slug}/code-review-1.md
+outputs: @@HOME@@/apps/ai-console/tmp/{slug}/code-review-1.md
 done when: The review document exists and lists every finding with its severity and file:line, or says there are none.
 
 ### fix-1 [agent]
 do: Follow the address-code-review skill on the code-review-1 document: judge each finding (valid, already done, out of scope, will not fix), fix the valid ones in the worktree, run {test_command}, and commit on feature/{slug}. Write the outcome of each finding back into the document.
-outputs: /Users/haimengzhou/apps/ai-console/tmp/{slug}/code-review-1.md
+outputs: @@HOME@@/apps/ai-console/tmp/{slug}/code-review-1.md
 done when: Every finding is marked fixed or declined with a reason, {test_command} passes, and the worktree is clean.
 
 ### code-review-2 [agent]
 executor: inline
 do: Run the smart-code-review skill again on feature/{slug} against {base_branch}, as in code-review-1, with a fresh review that does not read code-review-1.md.
-outputs: /Users/haimengzhou/apps/ai-console/tmp/{slug}/code-review-2.md
+outputs: @@HOME@@/apps/ai-console/tmp/{slug}/code-review-2.md
 done when: The review document exists and lists every finding, or says there are none.
 
 ### fix-2 [agent]
 do: As fix-1, on the code-review-2 document. Then, if any requirement's status changed (code now on the branch), follow sdd-update-specs to set it to Building, citing the commits.
-outputs: /Users/haimengzhou/apps/ai-console/tmp/{slug}/code-review-2.md
+outputs: @@HOME@@/apps/ai-console/tmp/{slug}/code-review-2.md
 done when: Every finding is marked fixed or declined with a reason, {test_command} passes, the worktree is clean, and the specs show Building for what was built.
 
 ### verify [agent-review]

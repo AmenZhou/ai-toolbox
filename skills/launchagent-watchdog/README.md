@@ -13,8 +13,8 @@ Sends a `PushNotification` and files a structured inbox task for any dead or ove
 # From the ai-toolbox repo root
 PROJECT_DIR="$HOME/apps/ai-console"   # your project root
 
-sed "s|/Users/haimengzhou/apps/ai-console|$PROJECT_DIR|g" \
-  skills/launchagent-watchdog/com.orchestrate.launchagent-watchdog.plist \
+./fill.sh skills/launchagent-watchdog/com.orchestrate.launchagent-watchdog.plist - \
+  | sed "s|$HOME/apps/ai-console|$PROJECT_DIR|g" \
   > ~/Library/LaunchAgents/com.orchestrate.launchagent-watchdog.plist
 
 launchctl load ~/Library/LaunchAgents/com.orchestrate.launchagent-watchdog.plist

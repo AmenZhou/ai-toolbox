@@ -29,14 +29,14 @@ origin_host=$(git remote get-url origin 2>/dev/null \
 
 case "$origin_host" in
   github.com|*.github.com)  platform=github ;;   # use gh
-  gitlab.com|gitlab.*)      platform=gitlab ;;   # use glab  (covers gitlab.cloudokyo.dev)
+  gitlab.com|gitlab.*)      platform=gitlab ;;   # use glab  (covers @@GITLAB_HOST@@)
   *)                        platform=local  ;;   # no PR/MR host -> local-doc fallback (see §3)
 esac
 echo "$platform"
 ```
 
 - A GitHub host (`github.com`, GHES `*.github.com`) ⇒ **`gh`**.
-- Any GitLab host — including self-managed `gitlab.cloudokyo.dev` — ⇒ **`glab`**, passing
+- Any GitLab host — including self-managed `@@GITLAB_HOST@@` — ⇒ **`glab`**, passing
   `--hostname <host>` to `glab api` for non-`gitlab.com` instances.
 - Anything else (no recognized forge, or no remote) ⇒ the **local-doc fallback** in §3.
 
@@ -165,13 +165,13 @@ GitLab calls inline-comment threads **discussions**. A positioned discussion car
 `position` object whose SHAs come from the MR's diff refs.
 
 > **Live-verification status for this section:** the `glab` token for
-> `gitlab.cloudokyo.dev` was **expired** at authoring time — `glab auth status` reported
-> `gitlab.cloudokyo.dev: 401 invalid_token / Token is expired`, and a read-only
+> `@@GITLAB_HOST@@` was **expired** at authoring time — `glab auth status` reported
+> `@@GITLAB_HOST@@: 401 invalid_token / Token is expired`, and a read-only
 > `glab api projects/Quincy%2Fads/merge_requests/1213/discussions --hostname
-> gitlab.cloudokyo.dev` returned **HTTP 401** (no data, no write performed). The commands
+> @@GITLAB_HOST@@` returned **HTTP 401** (no data, no write performed). The commands
 > below are therefore **doc-sourced** from the official GitLab Discussions + Merge Requests
 > REST docs (https://docs.gitlab.com/api/discussions/ and /api/merge_requests/), not live
-> against MR 1213. Re-run them after `glab auth login --hostname gitlab.cloudokyo.dev` to
+> against MR 1213. Re-run them after `glab auth login --hostname @@GITLAB_HOST@@` to
 > confirm field shapes on the real instance.
 
 ### 2a. Get project id, iid, and the position SHAs
@@ -293,7 +293,7 @@ Each finding block is independently parseable and keyed by a stable `id`.
 ---
 schema: code-review-inline/v1
 platform: local
-repo: /Users/haimengzhou/apps/ads
+repo: @@HOME@@/apps/ads
 commit: <git rev-parse HEAD>
 generated_at: 2026-06-30T00:00:00Z
 ---
@@ -344,7 +344,7 @@ text. ACR-1 parses each ```` ```yaml ```` block independently.
 | GitHub GraphQL `reviewThreads` (`isResolved`, thread `id`, `comments.databaseId`) | **live read-only** GraphQL against `cli/cli#9000` |
 | `gh pr review` cannot target a line; `gh pr view --json` field set | `gh pr review --help`, `gh pr view <n> --json <bad>` |
 | GitLab discussions/versions endpoints + `position` fields + `diff_refs` | official REST docs (docs.gitlab.com `/api/discussions/`, `/api/merge_requests/`) — **doc-sourced** |
-| MR 1213 live check | **attempted, blocked:** `glab` token for `gitlab.cloudokyo.dev` expired → HTTP 401; no write performed |
+| MR 1213 live check | **attempted, blocked:** `glab` token for `@@GITLAB_HOST@@` expired → HTTP 401; no write performed |
 | `glab api` flags (`--hostname`,`--method`,`-f/--field`), `glab mr view -F json` | `glab api --help`, `glab mr view --help` |
 
 No flags in this doc were invented; every command maps to a `--help`-confirmed flag or an

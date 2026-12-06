@@ -280,7 +280,7 @@ relationships:
 ## Step 7 — Feed the Skill-Improvement Backlog
 
 For each actionable "Skill/Tool Improvements" recommendation from Step 5, append an entry to
-**`skill-improvement-backlog.md`** at the ai-console project root (`/Users/haimengzhou/apps/
+**`skill-improvement-backlog.md`** at the ai-console project root (`@@HOME@@/apps/
 ai-console/skill-improvement-backlog.md` — not `.orchestrate/skill-improvement-backlog.md`; that
 path doesn't exist in this repo, the real file lives at project root per `CLAUDE.md`'s own
 "Skill-improvement backlog" reference).
@@ -338,11 +338,11 @@ both dispatches (asymmetric tiers undermine independence, per `grounded-investig
 
 ## Reference
 
-- `/Users/haimengzhou/.claude/skills/grounded-investigate/SKILL.md` — dual-method pattern (Steps
+- `@@HOME@@/.claude/skills/grounded-investigate/SKILL.md` — dual-method pattern (Steps
   2–4), disagreement handling, Step 6 persistence precedence.
 - `wiki-ingest/SKILL.md` (Steps 5–7) — frontmatter fields, manifest/log.md/hot.md/index.md update
   mechanics, QMD refresh, Quality Checklist.
-- `/Users/haimengzhou/.claude/skills/task-orchestrate/SKILL.md` — `## PHASE OUTPUT` block field
+- `@@HOME@@/.claude/skills/task-orchestrate/SKILL.md` — `## PHASE OUTPUT` block field
   names, Completion §6d (Direct Wiki Ingestion — the sibling mechanism this skill supplements with a
   deeper root-cause investigation for gaps that warrant one), `.orchestrate/tasks/{ID}.md` /
   `orchestrate-history/{ID}.md` file locations.

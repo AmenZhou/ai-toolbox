@@ -10,7 +10,7 @@ mode: auto
 A deck about {topic} for {audience}, at {output_dir}/{slug}.html, built from an owner-approved spec ({output_dir}/{slug}.spec.md) and drawn only from {sources}. It ends with no open review comments and the owner's yes.
 
 ## Rules
-- Follow the sdd-create-deck skill (/Users/haimengzhou/apps/ai-toolbox/skills/sdd-create-deck/SKILL.md; its template and check script are in that folder).
+- Follow the sdd-create-deck skill (@@HOME@@/apps/ai-toolbox/skills/sdd-create-deck/SKILL.md; its template and check script are in that folder).
 - Every number on a slide comes from the spec's numbers of record, and each of those has a source. A proposal never reads as a decision.
 - Out of scope: publishing, committing or pushing the deck; editing the sources.
 

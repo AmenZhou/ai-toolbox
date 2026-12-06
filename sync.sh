@@ -6,6 +6,12 @@ REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
 SKILLS_DIR="$REPO_DIR/skills"
 INSTRUCTIONS_DIR="$REPO_DIR/instructions"
 
+# Files in this repo hold placeholders for the home folder and the GitLab host and user;
+# fill.sh writes this machine's values in while copying. Fail before touching anything if
+# local.env is missing.
+FILL="$REPO_DIR/fill.sh"
+"$FILL" /dev/null - >/dev/null
+
 CLAUDE_DIR="$HOME/.claude"
 GEMINI_DIR="$HOME/.gemini"
 HERMES_DIR="$HOME/.hermes"
@@ -26,6 +32,17 @@ backup() {
   fi
 }
 
+# Copy a whole skill folder (scripts, tests, references) with every file filled in, marked
+# .filled-copy so every sync replaces it in full. Used where a link to the source folder used to
+# be: such a link would show the placeholders. The new copy is built first and replaces the old
+# link or folder only once complete, so a failed fill leaves the old one in place.
+copy_skill_dir() {
+  local dest="${2%/}"
+  "$FILL" "$1" "$dest.syncing"
+  rm -rf "$dest"
+  mv "$dest.syncing" "$dest"
+}
+
 # Concatenate all *.md files in $INSTRUCTIONS_DIR into a single string,
 # prefixed with a managed-by header.
 build_instructions() {
@@ -37,7 +54,7 @@ build_instructions() {
   for f in "$INSTRUCTIONS_DIR"/*.md; do
     [[ -f "$f" ]] || continue
     echo
-    cat "$f"
+    "$FILL" "$f" -
     echo
   done
 }
@@ -60,22 +77,21 @@ for skill_file in "$SKILLS_DIR"/*.md; do
   skill_name="$(basename "$skill_file" .md)"
   skill_dest="$CLAUDE_SKILLS/$skill_name"
   mkdir -p "$skill_dest"
-  cp "$skill_file" "$skill_dest/SKILL.md"
+  "$FILL" "$skill_file" "$skill_dest/SKILL.md"
   skill_count=$((skill_count + 1))
 done
-# Directory-format skills (*/SKILL.md) — copy SKILL.md into place
+# Directory-format skills (*/SKILL.md) — fill SKILL.md into place. A skill installed as a link to
+# its source folder becomes a full filled copy (and stays one), so it keeps its other files.
 for skill_dir in "$SKILLS_DIR"/*/; do
   [[ -f "$skill_dir/SKILL.md" ]] || continue
   skill_name="$(basename "$skill_dir")"
   skill_dest="$CLAUDE_SKILLS/$skill_name"
-  # Already a symlink to this source dir: leave it alone
-  if [[ -L "$skill_dest" && "$(readlink "$skill_dest")" == "${skill_dir%/}" ]]; then
-    skill_count=$((skill_count + 1))
-    continue
+  if [[ -L "$skill_dest" || -f "$skill_dest/.filled-copy" ]]; then
+    copy_skill_dir "$skill_dir" "$skill_dest"
+  else
+    mkdir -p "$skill_dest"
+    "$FILL" "$skill_dir/SKILL.md" "$skill_dest/SKILL.md"
   fi
-  [[ -L "$skill_dest" ]] && rm "$skill_dest"
-  mkdir -p "$skill_dest"
-  cp "$skill_dir/SKILL.md" "$skill_dest/SKILL.md"
   skill_count=$((skill_count + 1))
 done
 info "~/.claude/skills/ — installed $skill_count skill(s) from $SKILLS_DIR"
@@ -104,7 +120,7 @@ for skill_file in "$SKILLS_DIR"/*.md; do
   skill_name="$(basename "$skill_file" .md)"
   skill_dest="$GEMINI_SKILLS/$skill_name"
   mkdir -p "$skill_dest"
-  cp "$skill_file" "$skill_dest/SKILL.md"
+  "$FILL" "$skill_file" "$skill_dest/SKILL.md"
   skill_count=$((skill_count + 1))
 done
 for skill_dir in "$SKILLS_DIR"/*/; do
@@ -113,7 +129,7 @@ for skill_dir in "$SKILLS_DIR"/*/; do
   skill_dest="$GEMINI_SKILLS/$skill_name"
   [[ -L "$skill_dest" ]] && rm "$skill_dest"
   mkdir -p "$skill_dest"
-  cp "$skill_dir/SKILL.md" "$skill_dest/SKILL.md"
+  "$FILL" "$skill_dir/SKILL.md" "$skill_dest/SKILL.md"
   skill_count=$((skill_count + 1))
 done
 info "~/.gemini/skills/ — installed $skill_count skill(s) from $SKILLS_DIR"
@@ -128,9 +144,8 @@ info "~/.gemini/GEMINI.md written"
 
 section "Hermes"
 
-# Skills: symlinks so Hermes always reflects the latest source
 # Flat *.md skills → symlink to ~/.claude/skills/<name> (the installed copy)
-# Directory skills → symlink directly to source dir in ai-toolbox
+# Directory skills → full filled copy of the source folder (a link would show the placeholders)
 HERMES_SKILLS="$HERMES_DIR/skills"
 mkdir -p "$HERMES_SKILLS"
 skill_count=0
@@ -146,11 +161,10 @@ for skill_dir in "$SKILLS_DIR"/*/; do
   [[ -f "$skill_dir/SKILL.md" ]] || continue
   skill_name="$(basename "$skill_dir")"
   skill_dest="$HERMES_SKILLS/$skill_name"
-  rm -rf "$skill_dest"
-  ln -s "${skill_dir%/}" "$skill_dest"
+  copy_skill_dir "$skill_dir" "$skill_dest"
   skill_count=$((skill_count + 1))
 done
-info "~/.hermes/skills/ — installed $skill_count skill(s) as symlinks from $SKILLS_DIR"
+info "~/.hermes/skills/ — installed $skill_count skill(s) from $SKILLS_DIR"
 
 # ── Cursor ────────────────────────────────────────────────────────────────────
 
@@ -158,7 +172,7 @@ section "Cursor"
 
 # Project skills for headless cursor-agent inbox jobs
 
-CURSOR_PROJECT_SKILLS="/Users/haimengzhou/apps/ai-console/.cursor/skills"
+CURSOR_PROJECT_SKILLS="$HOME/apps/ai-console/.cursor/skills"
 ORCHESTRATE_INBOX_SKILLS=(task-orchestrate)
 mkdir -p "$CURSOR_PROJECT_SKILLS"
 for skill_name in "${ORCHESTRATE_INBOX_SKILLS[@]}"; do
@@ -166,7 +180,7 @@ for skill_name in "${ORCHESTRATE_INBOX_SKILLS[@]}"; do
   [[ -f "$skill_src" ]] || continue
   skill_dest="$CURSOR_PROJECT_SKILLS/$skill_name"
   mkdir -p "$skill_dest"
-  cp "$skill_src" "$skill_dest/SKILL.md"
+  "$FILL" "$skill_src" "$skill_dest/SKILL.md"
 done
 info "$CURSOR_PROJECT_SKILLS — synced ${#ORCHESTRATE_INBOX_SKILLS[@]} inbox skill(s) for cursor-agent"
 
@@ -181,10 +195,13 @@ section "Workflow templates"
 # ai-toolbox/workflows/templates is the source; ai-console keeps a synced copy.
 # Copies files over, never deletes anything from the destination.
 WORKFLOWS_SRC="$REPO_DIR/workflows/templates"
-WORKFLOWS_DEST="/Users/haimengzhou/apps/ai-console/.orchestrate/workflows/templates"
+WORKFLOWS_DEST="$HOME/apps/ai-console/.orchestrate/workflows/templates"
 if [[ -d "$WORKFLOWS_SRC" ]]; then
-  mkdir -p "$WORKFLOWS_DEST"
-  cp -R "$WORKFLOWS_SRC/." "$WORKFLOWS_DEST/"
+  while IFS= read -r -d '' f; do
+    rel="${f#"$WORKFLOWS_SRC"/}"
+    mkdir -p "$WORKFLOWS_DEST/$(dirname "$rel")"
+    "$FILL" "$f" "$WORKFLOWS_DEST/$rel"
+  done < <(find "$WORKFLOWS_SRC" -type f -print0)
   info "$WORKFLOWS_DEST — synced workflow templates from $WORKFLOWS_SRC"
 fi
 

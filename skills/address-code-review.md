@@ -37,14 +37,14 @@ origin_host=$(git remote get-url origin 2>/dev/null \
 
 case "$origin_host" in
   github.com|*.github.com)  platform=github ;;   # use gh
-  gitlab.com|gitlab.*)      platform=gitlab ;;   # use glab  (covers gitlab.cloudokyo.dev)
+  gitlab.com|gitlab.*)      platform=gitlab ;;   # use glab  (covers @@GITLAB_HOST@@)
   *)                        platform=local  ;;   # no PR/MR host -> local-doc fallback
 esac
 echo "$platform"
 ```
 
 - GitHub host (`github.com`, GHES `*.github.com`) ⇒ **`gh`**.
-- Any GitLab host — including self-managed `gitlab.cloudokyo.dev` — ⇒ **`glab`** (pass
+- Any GitLab host — including self-managed `@@GITLAB_HOST@@` — ⇒ **`glab`** (pass
   `--hostname <host>` to `glab api` for non-`gitlab.com` instances; `<host>` = `$origin_host`).
 - Anything else ⇒ the **local-doc fallback** at `.code-review/inline-comments.md`.
 
@@ -264,7 +264,7 @@ glab api --method POST \
   -f body="<reply text>"
 ```
 
-(GitLab commands are doc-sourced in R-1 — the `gitlab.cloudokyo.dev` token was expired at
+(GitLab commands are doc-sourced in R-1 — the `@@GITLAB_HOST@@` token was expired at
 authoring time — and are embedded as-is.)
 
 ### 4c — Local doc (`platform=local`)

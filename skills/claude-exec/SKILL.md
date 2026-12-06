@@ -15,7 +15,7 @@ You invoke `claude -p` (Claude Code non-interactive mode) to execute a skill or 
 ## Step 1: Resolve the target directory
 
 1. Check conversation context — has the user said "switch to [project]" or mentioned a project recently?
-2. If yes, look up the path from `/Users/haimengzhou/apps/ai-console/workspace.local.md`.
+2. If yes, look up the path from `@@HOME@@/apps/ai-console/workspace.local.md`.
 3. If no project context, use the current working directory (CWD).
 4. If ambiguous, ask: "Which project should Claude Code run in?"
 
@@ -58,10 +58,10 @@ After Claude Code finishes:
 ## Examples
 
 **User:** `/claude-exec /task-orchestrate add unit tests to the auth module`
-→ Runs: `cd /Users/haimengzhou/apps/<current-project> && claude -p "/task-orchestrate add unit tests to the auth module" --permission-mode auto`
+→ Runs: `cd @@HOME@@/apps/<current-project> && claude -p "/task-orchestrate add unit tests to the auth module" --permission-mode auto`
 
 **User:** `have claude code run smart-code-review on the ml-ds-tutorial`
-→ Resolves path from workspace.local.md, runs: `cd /Users/haimengzhou/apps/ml-ds-tutorial && claude -p "/smart-code-review" --permission-mode auto`
+→ Resolves path from workspace.local.md, runs: `cd @@HOME@@/apps/ml-ds-tutorial && claude -p "/smart-code-review" --permission-mode auto`
 
 **User:** `/claude-exec /task-orchestrate migrate db schema` with "no prompts"
 → Runs: `cd <path> && claude -p "/task-orchestrate migrate db schema" --permission-mode dontAsk`
