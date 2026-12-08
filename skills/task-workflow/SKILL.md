@@ -1,7 +1,7 @@
 ---
 name: task-workflow
 description: Turn a reusable workflow template into a task-orchestrate task plan, so a recurring kind of task (a deck, a design doc, a report) needs only a one-line prompt. A template lists the steps once, for example "spec, then slides, then agent review, then human review, then agent review until no comments", together with the task's goal and rules. This skill fills in the inputs and writes the `.orchestrate/tasks/{ID}.md` plan that task-orchestrate runs and tracks. It also creates a new template from a prompt and updates existing ones. Use whenever the user says "create a workflow for", "use the <name> workflow", "start a <deck/doc/report> workflow", "plan this from the <name> template", "save this as a workflow template", "update the <name> template", or describes a repeatable sequence of work, review and approval steps. Do NOT use it for a Workflow tool script that fans out many agents (workflow-authoring), or for a one-off job with no reusable shape (task-breakdown). Running the plan is task-orchestrate's job ("/orch resume", "go").
-version: 4.1.0
+version: 4.2.0
 ---
 
 # task-workflow
@@ -69,21 +69,23 @@ executor from the file count, because one file can be a whole deck. **Descriptio
 
 **`agent-review` step** becomes one `[inline · execution]` phase that runs the review loop itself:
 - Acceptance criteria:
-  - "A round returned zero comments" (`until: no comments`) or "a round returned no [must] comments" (no `until`), within `max_rounds` (default 3).
+  - "A round returned zero comments" (`until: no comments`) or "a round returned no [must] comments" (no `until`), within `max_rounds` (default 3). With `until: no comments`, the criterion is: the last round had zero comments, or, when max_rounds was reached, only accuracy-only comments that were all fixed and logged under Review Log.
   - Each round is logged in this task file under `## Review Log` → `### <id> round K`. Each comment is tagged [must] or [should], with how it was fixed or why it was declined.
 - **Description**, written out in full:
   - Each round, dispatch one fresh `Agent` (`general-purpose`, `model: "sonnet"`, read-only) and give it only the files in `reads` (absolute paths) and the `review` questions.
   - `<id> comments` in `reads` means that step's comment list from `## Owner Gate` or `## Review Log`, copied word for word.
   - Never pass this task file, earlier rounds or your own summary. They anchor the reviewer.
   - Fix the comments, log them, and start the next round with a new agent.
-  - If the last round still has comments: fix them, log them, and stop the phase ❌. Use `needs:` owner decision, `why:` review round limit reached, `to_clear:` "one more round" or "accept as is".
+  - Earlier rounds keep the rule: fix the comments, log them, and start a fresh round. Close the phase ✅ only when max_rounds is reached and the final round's comments are all accuracy-only (all fixed and logged under `## Review Log`).
+  - An accuracy-only fix is a change that makes the file match a named source file, quotes that source in its log line, and adds no claim or number that is not in that source. With no source, ask.
+  - Any other leftover at the round limit: fix what you can, log it, and stop the phase ❌. Use `needs:` owner decision, `why:` review round limit reached, `to_clear:` "one more round" or "accept as is". A comment that disputes a meaning or claim is never accuracy-only: it always goes to `needs:`.
 
 **`human` step** becomes `### Phase N: <ID> — <title> [inline · owner gate]`, with these acceptance criteria:
-- The owner was shown <reads, absolute paths> and asked: <review>. Their answer is recorded word for word, with the date, under `## Owner Gate` → `### <id>`.
+- The owner was shown <reads, absolute paths> and asked: <review>. The question is asked with `AskUserQuestion` and you start the question with `[owner-gate]`, so the gate hook lets it through. Their answer is recorded word for word, with the date, under `## Owner Gate` → `### <id>`.
 - Every owner comment is fixed and logged there. The owner saw the result again and said an explicit yes. "go", "resume" or "continue" is not a yes.
 
 **Always add these two phases last.** They are copied from task-breakdown's format:
-- `Test & Verify [inline · execution]`, depending on the last step. Its acceptance criteria: every declared output exists; every review phase's last round met its `until`; `## Owner Gate` holds a yes for every human step; no file changed outside the outputs, this task file and `project.md`.
+- `Test & Verify [inline · execution]`, depending on the last step. Its acceptance criteria: every declared output exists; every review phase's last round had zero comments, or, when max_rounds was reached, only accuracy-only comments that were all fixed and logged under Review Log; `## Owner Gate` holds a yes for every human step; no file changed outside the outputs, this task file and `project.md`.
 - `Completion [inline · ceremony]` with its four unchecked boxes:
   - `- [ ] §6b-direct review complete (verdict: PASS | PARTIAL | FAIL)`
   - `- [ ] §6d wiki ingestion (page: ___ | not persisted: reason)`
@@ -105,7 +107,7 @@ executor from the file count, because one file can be a whole deck. **Descriptio
    prompt cannot give, at most 2 questions, each with a suggested default. For any input still missing, use the
    default and say so.
 3. **Show** a phase table (number, id, kind, executor, done when), the inputs, and any missing access.
-   Then ask one question: "write the plan" / "change it for this task only" / "change the template too".
+   There is no separate write-the-plan question: write the plan with status `awaiting_go` and let the go-gate show the recap. The owner changes things as a reply to the go-gate: reply to the go-gate with: change it for this task only, or change the template too.
    A change for this task only goes in the plan, not the template.
 4. **Write the plan** with the mapping above. `{ID}` = UTC `YYYYMMDD-HHMMSS`. Append
    `| {ID} | <summary> | <mode> | 1 | awaiting_go | <UTC timestamp> |` to `## Task Registry` in `project.md`,
