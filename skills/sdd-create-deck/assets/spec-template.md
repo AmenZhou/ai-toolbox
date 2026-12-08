@@ -115,6 +115,8 @@ Banned patterns: \bgrower'?s? notebook\b || \bguaranteed\b
 |---|---|
 | 2026-01-10 | Start with mint |
 
+### Accuracy fixes (agent, not owner decisions)
+
 ## 11. Open
 - How a doubtful pot counts (owner).
 - Budget for lamps.

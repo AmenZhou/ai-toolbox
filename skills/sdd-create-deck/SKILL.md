@@ -48,13 +48,13 @@ table (8), decision cards (9), divider (10), key points (11), metric strip + tab
    Follow the template's formats: the key-points table, its own line `Main slides that may show numbers: <list>` (or `none`), and,
    in section 5, one line `Banned patterns: <regex> || <regex>` (plain regular expressions; the check adds them to its built-in list).
    Rules for section 4: if a source does not say who checked a label, write "not stated" and never guess a checker. A figure you derive
-   (a difference, a share) may be listed as `derived: <the sum>` beside the source figures it comes from. Section 10 holds only dated
-   owner decisions; the approval of this spec is added after the yes.
+   (a difference, a share) may be listed as `derived: <the sum>` beside the source figures it comes from.
+   In section 10 the table holds only owner decisions (dated), and agent accuracy fixes go under that heading `### Accuracy fixes (agent, not owner decisions)`, directly after the table. The approval of this spec is added to the table after the yes.
 3. If the user gave no key points, propose them and ask. Ask only what the sources cannot answer: at most 5 questions, one at a time,
    each with a recommendation (the `ask-one-by-one` skill gives the shape).
 4. Run `python3 -I ~/.claude/skills/sdd-create-deck/scripts/check_deck.py --spec-only <spec.md>` and fix what it reports
    (sections, status line, numbers line, valid banned patterns).
-5. **Show the key points and the storyline, then stop and wait for a yes.** Do not write a slide before it. Set `status: approved`
+5. **Show the key points and the storyline, then stop and wait for a yes.** Do not write a slide before it. Ask it with `AskUserQuestion`, and start the question with `[owner-gate]`. Set `status: approved`
    in the spec only after the yes, and record the date in section 10.
 
 ## Step 2: build
@@ -99,10 +99,14 @@ Fix what you can verify against the sources; list the rest as open.
 
 ## Step 5: report (short)
 The slide list; what was left out and why (including every number with no source); open questions; limits (what was not checked).
+When the owner is asked for a final look at a slide, start the question with `[owner-gate]` and list the accuracy fixes since the last gate.
 
 ## Update mode ("update the deck")
 1. Read the spec first, then the deck. With `ListAgents`, check whether another session may be editing the deck (no such tool: ask the user); if so, say so and wait.
 2. Change the spec and show the proposed changes (spec lines and slides) **before** editing. Edit after a yes.
+   Exception, an accuracy-only fix: a change that makes the file match a named source file, quotes that source in its log line, and adds no claim or number that is not in that source. With no source, ask.
+   Apply an accuracy-only fix without a yes, and record it as a `- <date> accuracy fix: <what> (source: <file>)` line under the heading `### Accuracy fixes (agent, not owner decisions)`, directly after the spec's section 10 table.
+   Every accuracy-only fix is listed at the next owner gate. A change to key points, storyline, claims or scope still needs a yes, and the spec is changed first; an accuracy-only fix may change the spec line and the slide in the same step.
 3. Back up both files (never overwrite a backup). Make exact edits that stop if an anchor is missing.
 4. Keep slide numbers stable. If slides must move, update every counter, "slide N" reference, both indexes and `#` links.
 5. Give a changed slide a new edit key. Run Step 3 with `--before <backup>`, then look at the changed slides.

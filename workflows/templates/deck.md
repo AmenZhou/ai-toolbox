@@ -1,10 +1,12 @@
 ---
 name: deck
-version: 5
+version: 6
 description: Build or update a slide deck from sources - spec and its approval first, then slides, a plain-language refine pass, then agent review, human review and a final agent review until no comments
 inputs: topic, sources, output_dir, audience, existing_deck (optional: the path of a deck to update; leave empty for a new deck)
 mode: auto
 ---
+
+<!-- v6 (2026-12-08, owner: "Yes, fix and report"): accuracy-only fixes need no yes and are listed at each owner gate; the round limit may close on accuracy-only comments; the two owner questions start with [owner-gate]. -->
 
 ## Goal
 A deck about {topic} for {audience}, at {output_dir}/{slug}.html, built from an owner-approved spec ({output_dir}/{slug}.spec.md) and drawn only from {sources}. It ends with no open review comments and the owner's yes. If {existing_deck} is given, that deck and its spec are updated in place and {output_dir}/{slug}.html is not created.
@@ -12,9 +14,11 @@ A deck about {topic} for {audience}, at {output_dir}/{slug}.html, built from an 
 ## Rules
 - Use the sdd-create-deck skill (the spec-driven deck skill) for every deck step: invoke it with the Skill tool (/sdd-create-deck). It is installed at @@HOME@@/.claude/skills/sdd-create-deck/ (source: @@HOME@@/apps/ai-toolbox/skills/sdd-create-deck/); its deck template, spec template and check script are in that folder. Never edit the reference deck it points to.
 - Every fix after a review comment uses its update mode: change the spec first, back up both files, give a changed slide a new data-edit-key, rerun the check with --before, and look at every changed slide.
+- An accuracy-only fix (a change that makes the file match a named source file, quotes that source in its log line, and adds no claim or number that is not in that source; with no source, ask) is applied without a yes and logged as an `accuracy fix:` line under `### Accuracy fixes (agent, not owner decisions)` in the spec. A change to key points, storyline, claims or scope still needs the owner's yes.
 - Every number on a slide comes from the spec's numbers of record, and each of those has a source. A proposal never reads as a decision.
 - Counts and IDs only: no URL, host name, person's name, address or private data from the sources appears on a slide or in the spec. Before every review step, run the project's leak check script if it has one; otherwise grep the deck and spec for URLs, email addresses and host names. Any hit is fixed before the review starts.
 - final-review runs at least 2 rounds, each with a new fresh agent, even if round 1 returns no comments. The task format has no field for this, so the plan's acceptance criteria for final-review must say it in words: "at least 2 rounds, the last one with zero comments".
+- The round limit is the only exception: when max_rounds is reached and the final round's comments are all accuracy-only (all fixed and logged), the phase closes. Every earlier round keeps "fix, then a fresh round". Any other leftover uses `needs:`.
 - Out of scope: publishing, committing or pushing the deck; editing the sources.
 
 ## Steps
@@ -26,7 +30,7 @@ done when: Every key point names the source that proves it; every number has a s
 
 ### spec-approval [human]
 reads: spec
-review: Are these the right key points and storyline? Slides are built only after your yes.
+review: Are these the right key points and storyline? Slides are built only after your yes. Ask it with AskUserQuestion and start the question with `[owner-gate]`; list the accuracy fixes since the last gate.
 
 ### slides [agent]
 do: Set the spec's status to approved, then invoke /sdd-create-deck and build the deck following its Steps 2 and 3 (copy its template.html, run its check_deck.py with --spec and look at every slide). If {existing_deck} is given, apply the approved spec change to that deck with exact edits instead, give every changed slide a new data-edit-key, and run check_deck.py with --before the backup.
@@ -46,7 +50,7 @@ max_rounds: 3
 
 ### human-review [human]
 reads: spec, slides
-review: Comments on the story, the wording and the look?
+review: Comments on the story, the wording and the look? Ask it with AskUserQuestion and start the question with `[owner-gate]`; list the accuracy fixes since the last gate.
 
 ### final-review [agent-review]
 reads: spec, slides, human-review comments
