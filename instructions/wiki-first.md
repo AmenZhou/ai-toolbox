@@ -64,3 +64,25 @@ Don't use it when:
 | Coverage | Wide (cross-file search) | Perfect (for that user) |
 | Autonomy | Fully autonomous | Requires human input |
 | Best for | Technical deep-dives, root-cause analysis | Design decisions, business logic, missing context |
+
+## Self-Answer Before Asking
+
+Ask the owner only when you cannot find the answer yourself and the question is critical. This applies to one or more questions, not only to two or more.
+
+Look the answer up first. Lookup order: conversation, task file, specs, owner-answers log, memory, wiki, code.
+
+The owner-answers log is `@@HOME@@/apps/ai-console/logs/owner-answers.jsonl`. Search it with Grep on key terms, and prefer lines with the same cwd. A hit is evidence of a past one-off choice, not a standing rule.
+
+A question is critical only if only the owner can decide it, or a wrong guess is costly or hard to undo, or the answers lead to very different work. Everything else you settle yourself.
+
+When you self-answer, act on it and list `decided: X (source: Y)` in your next report so the owner can overrule it.
+
+Every question to the owner goes through `AskUserQuestion`, never as plain text at the end of a reply, except when `AskUserQuestion` is unavailable (headless). The plain-text "say go" stop of a task plan is a status line: the go-gate stop is a status line, not a question.
+
+The marker rule: a question the owner must see starts with `[owner-gate]`: go or approval, delete or clean-up, push, publish or share, money, privacy, a template `[human]` step, a decision the owner said they want to make, and interview mode. Use `[owner-gate]` only for go, destructive (delete, clean-up), publish/push/share, money, privacy, a template `[human]` step, a decision the owner said they want to make, and interview mode.
+
+Never self-answer a question about go, approval, owner review, delete or overwrite, push, publish, share, deploy, money or privacy: ask again with `[owner-gate]`.
+
+The gate hook `ask-gate.sh` denies the first non-critical question once; ask again with the same header, or start the question with `Checked:` and what you checked.
+
+The answers are logged, so never paste secrets into answers.

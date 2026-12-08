@@ -1,6 +1,6 @@
 ---
 name: ask-one-by-one
-description: Gather missing requirements or decisions from the user while asking as little as possible. First sorts every open question into critical (only the user can decide it, or a wrong guess is costly or hard to undo) and non-critical (the code, docs, wiki or conversation answer it, or a safe default exists). Resolves the non-critical ones itself, then asks only the critical ones, ONE at a time, each with plain-language context and 2-4 concrete options, one marked "(Recommended)". Use when a task is underspecified and several decisions are open, whenever you are about to ask the user two or more questions, or when the user says "ask me questions one by one", "interview me", "walk me through the choices", "clarify with me step by step", or "/ask-one-by-one". Not for pressure-testing a finished plan (use grilling) and not for rewriting one existing question (use rephrase-for-human).
+description: Gather missing requirements or decisions from the user while asking as little as possible. First sorts every open question into critical (only the user can decide it, or a wrong guess is costly or hard to undo) and non-critical (the code, docs, wiki or conversation answer it, or a safe default exists). Resolves the non-critical ones itself, then asks only the critical ones, ONE at a time, each with plain-language context and 2-4 concrete options, one marked "(Recommended)". Use when a task is underspecified and several decisions are open, whenever you are about to ask the user one or more questions, or when the user says "ask me questions one by one", "interview me", "walk me through the choices", "clarify with me step by step", or "/ask-one-by-one". Not for pressure-testing a finished plan (use grilling) and not for rewriting one existing question (use rephrase-for-human).
 ---
 
 # Ask One by One
@@ -8,6 +8,8 @@ description: Gather missing requirements or decisions from the user while asking
 The user's attention is the scarce resource. Settle every question you can yourself, and spend
 questions only on decisions that are truly theirs or too costly to guess. Ask those one at a time,
 each answerable by someone who has not read the code, the logs or the earlier conversation.
+
+This applies to one or more questions, not only to two or more. For one question, the same self-answer step runs first.
 
 ## Process
 
@@ -31,13 +33,15 @@ each answerable by someone who has not read the code, the logs or the earlier co
    choice that changes what they get counts as critical, even when the project has a convention or
    a default exists. Offer the convention as the recommended option instead of settling it. The cap
    in step 4 is 10 instead of 5. Facts are still never asked: what exists, what the code does, which
-   library is installed.
+   library is installed. In interview mode, start the question with `[owner-gate]`, so the gate lets every one of them through.
 3. **Resolve the non-critical ones yourself.**
-   - Look first: code, docs, wiki, config, git history, earlier conversation. An existing pattern
-     in the project beats your own taste.
+   - Look first, in this order. Lookup order: conversation, task file, specs, owner-answers log, memory, wiki, code.
+     Config and git history count as code. An existing pattern in the project beats your own taste.
+   - The owner-answers log is `@@HOME@@/apps/ai-console/logs/owner-answers.jsonl`. Search it with Grep on key terms, and prefer lines with the same cwd. A hit is evidence of a past one-off choice, not a standing rule.
    - If looking does not settle it, take the conventional default that is easiest to reverse.
    - Note each one for the recap: the decision, your choice, and its source (the file or fact you
      found, or "default").
+   - When you self-answer, act on it and list `decided: X (source: Y)` in your next report so the owner can overrule it.
    - Spend less effort resolving a question than a wrong answer would cost to fix. If looking
      reveals that a question meets a test in step 2 after all, move it to the critical list.
 4. **Ask the critical ones, one per `AskUserQuestion` call.** Never batch. Put first the questions
@@ -58,9 +62,11 @@ each answerable by someone who has not read the code, the logs or the earlier co
    or "default"). Self-resolved decisions go in the same table so the user can overrule any of them.
    Keep it to the decisions that change what the user gets, about 8 rows at most. Fold the rest into
    one row, such as "Code style, file names, tests: follow the project (README, invoices page)".
-   - If you asked at least one question, ask once more: proceed, or change something. If they
-     change something, apply it. Ask a new question only if the change opened a critical one, and
+   - A go-gate follows when the skill was used while planning a task-workflow, task-breakdown or task-orchestrate plan. Then the go-gate covers the recap: show the table, skip the closing question, and "go" covers it.
+   - Otherwise the closing proceed question is asked only when two or more questions were asked and no go-gate follows, and then start the question with `[owner-gate]`: proceed, or change something.
+     If they change something, apply it. Ask a new question only if the change opened a critical one, and
      don't show the recap a third time.
+   - For one question, steps 1-4 apply (one `AskUserQuestion`). No closing proceed question is asked. Show the recap table only if something was self-resolved.
    - If nothing was critical, ask nothing. Show the table, add "Say if any of these should change",
      and carry on with the task. Another stop still applies, such as a task-orchestrate go-gate
      or a confirmation before deleting files; this skill never lifts one.
@@ -94,8 +100,11 @@ has the same shape and more wording rules.) Fill the tool fields like this:
 - No leading questions: the recommendation is labelled, the other options stay fair.
 - Say the consequence when a choice is hard to undo (data loss, money, shared branches).
 - Ask in the user's language.
-- If `AskUserQuestion` is unavailable (headless run), ask the same question as plain text with
-  numbered options, one at a time, and wait for the reply.
+- Every question to the owner goes through `AskUserQuestion`, never as plain text at the end of a reply, except when `AskUserQuestion` is unavailable (headless).
+  In that case ask the same question as plain text with numbered options, one at a time, and wait for the reply.
+- The plain-text "say go" stop of a task plan is a status line: the go-gate stop is a status line, not a question.
+- Use `[owner-gate]` only for go, destructive (delete, clean-up), publish/push/share, money, privacy, a template `[human]` step, a decision the owner said they want to make, and interview mode. A question that starts with `[owner-gate]` passes the gate hook at once; any other first question is denied once.
+- The answers are logged, so never paste secrets into answers.
 - If the user says "enough" or "just decide", jump to the recap using the recommended options.
 
 ## Example (shape only; the facts are made up)
