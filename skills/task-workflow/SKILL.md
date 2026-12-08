@@ -85,7 +85,7 @@ executor from the file count, because one file can be a whole deck. **Descriptio
 - Every owner comment is fixed and logged there. The owner saw the result again and said an explicit yes. "go", "resume" or "continue" is not a yes.
 
 **Always add these two phases last.** They are copied from task-breakdown's format:
-- `Test & Verify [inline · execution]`, depending on the last step. Its acceptance criteria: every declared output exists; every review phase's last round had zero comments, or, when max_rounds was reached, only accuracy-only comments that were all fixed and logged under Review Log; `## Owner Gate` holds a yes for every human step; no file changed outside the outputs, this task file and `project.md`.
+- `Test & Verify [inline · execution]`, depending on the last step. Its acceptance criteria: every declared output exists; every review phase's last round met that phase's own closing rule (zero comments for `until: no comments`, no [must] comments otherwise), or, when max_rounds was reached, had only accuracy-only comments that were all fixed and logged under Review Log; `## Owner Gate` holds a yes for every human step; no file changed outside the outputs, this task file and `project.md`.
 - `Completion [inline · ceremony]` with its four unchecked boxes:
   - `- [ ] §6b-direct review complete (verdict: PASS | PARTIAL | FAIL)`
   - `- [ ] §6d wiki ingestion (page: ___ | not persisted: reason)`
