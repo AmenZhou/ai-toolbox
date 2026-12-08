@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # PreToolUse hook on AskUserQuestion: the self-answer gate (C1). Replaces the silent
-# wiki-research-gate.sh. Design: obsidian/Core "Self-Answer Before Asking - Design", section 6.3.
+# wiki-research-gate.sh. Design notes are kept outside this repo.
 # Precedence, first match wins: owner-gate, hard-gate, checked, allow-second, cooldown, deny-first.
 # Fails open: only deny() may leave with status 2; the EXIT trap turns every other exit into 0.
 # Overrides for tests: ASK_GATE_STATE, ASK_GATE_LOG, ASK_GATE_NOW (epoch seconds), ASK_GATE_TEST_FAIL=1.
@@ -19,7 +19,7 @@ HARD_RE='
   | \bmoney | \bspend | \bbudget | cost[ ]over | \bprice | \bpay | \busd\b | \$[ ]?[0-9] | billing | \bcharge | quota
   | \bprivacy | \blegal | \bcredential | \bsecret | \bpassword | \bPII\b | personal[ ]data
   | sensitive | confidential | consent | gdpr | \bprivate\b
-  | \bapprov | sign-?off | your[ ]yes | \bspec[ ]approval | final[ ]look | owner[ ]review | interview[ ]me
+  | \bapprov | sign-?off | your[ ]yes | \bspec[ ]approval | final[ ]look | owner[ ]review | \byour[ ]look | look(s)?[ ]right | \byour[ ]review | interview[ ]me
   | \bexecut | kick[ ]off | \bproceed
   | \breplac | \brenam | \brewrit | \brestart | terraform | \bprod(uction)?\b
   | \bpurchas | \bsubscri | \bpaid\b | \bbuy\b | \blaunch
@@ -30,6 +30,7 @@ DENY_TEXT='Before asking the owner, look the answer up yourself, in this order: 
 Ask only if it is critical: only the owner can decide it, or a wrong guess is costly or hard to undo, or the answers lead to very different work.
 If you found the answer, act on it and note it in your next report as decided: X (source: Y). If the question is critical, ask again.
 Never self-answer a question about go, approval, owner review, delete or overwrite, push, publish, share, deploy, money or privacy: ask again with `[owner-gate]`.
+The same goes for a decision the owner said they want to make, an interview question and a template human step: ask again with `[owner-gate]`.
 Ways through: ask again with __REASK__, or start the question with `Checked:` and what you checked, or use `[owner-gate]` for a question the owner must see.'
 
 DENIED=0

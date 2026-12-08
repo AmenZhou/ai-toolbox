@@ -102,7 +102,8 @@ for t in 'Delete these files?' 'Deleting old logs?' 'Move these files?' 'Push th
   'Proceed with this recap?' \
   'Replace the old config?' 'Rename the folder?' 'Rewrite history?' 'Restart the service?' \
   'Apply the terraform plan?' 'Is this for production?' 'Purchase a licence?' 'Subscribe to the plan?' \
-  'Is the invoice paid?' 'Buy the domain?' 'Launch the campaign?'; do
+  'Is the invoice paid?' 'Buy the domain?' 'Launch the campaign?' \
+  'Does slide 7 look right? Your look please.' 'Does the page look right?' 'Your review of the new slide?'; do
   ns; gcase "hard: $t" 0 allow-hard "$(pl "$S" Topic "$t")"
 done
 for t in 'Should the form use blue?' 'Which good default?' 'Rebase onto release/example-7 first?' \
@@ -116,7 +117,7 @@ reset
 ns; S1="$S"
 gcase "SA-15 first ask denied" 2 deny-first "$(pl "$S1" Layout 'Which color for the title?')"
 for tok in '[owner-gate]' 'Checked:' 'owner-answers' 'only the owner' 'hard to undo' 'very different work' \
-  'ask again with the header `Layout`' \
+  'ask again with the header `Layout`' 'a decision the owner said they want to make, an interview question and a template human step' \
   'Never self-answer a question about go, approval, owner review, delete or overwrite, push, publish, share, deploy, money or privacy'; do
   case "$ERR" in *"$tok"*) ok "deny text has: $tok" ;; *) bad "deny text has: $tok" ;; esac
 done

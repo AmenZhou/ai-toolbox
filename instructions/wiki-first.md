@@ -81,7 +81,7 @@ Every question to the owner goes through `AskUserQuestion`, never as plain text 
 
 The marker rule: a question the owner must see starts with `[owner-gate]`: go or approval, delete or clean-up, push, publish or share, money, privacy, a template `[human]` step, a decision the owner said they want to make, and interview mode. Use `[owner-gate]` only for go, destructive (delete, clean-up), publish/push/share, money, privacy, a template `[human]` step, a decision the owner said they want to make, and interview mode. The closing proceed question of `ask-one-by-one` counts as go.
 
-Never self-answer a question about go, approval, owner review, delete or overwrite, push, publish, share, deploy, money or privacy: ask again with `[owner-gate]`.
+Never self-answer a question about go, approval, owner review, delete or overwrite, push, publish, share, deploy, money or privacy: ask again with `[owner-gate]`. The same goes for a decision the owner said they want to make, an interview question and a template human step.
 
 The gate hook `ask-gate.sh` denies the first non-critical question once; ask again with the same header, or start the question with `Checked:` and what you checked.
 
