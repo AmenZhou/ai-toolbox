@@ -79,7 +79,7 @@ When you self-answer, act on it and list `decided: X (source: Y)` in your next r
 
 Every question to the owner goes through `AskUserQuestion`, never as plain text at the end of a reply, except when `AskUserQuestion` is unavailable (headless). The plain-text "say go" stop of a task plan is a status line: the go-gate stop is a status line, not a question.
 
-The marker rule: a question the owner must see starts with `[owner-gate]`: go or approval, delete or clean-up, push, publish or share, money, privacy, a template `[human]` step, a decision the owner said they want to make, and interview mode. Use `[owner-gate]` only for go, destructive (delete, clean-up), publish/push/share, money, privacy, a template `[human]` step, a decision the owner said they want to make, and interview mode.
+The marker rule: a question the owner must see starts with `[owner-gate]`: go or approval, delete or clean-up, push, publish or share, money, privacy, a template `[human]` step, a decision the owner said they want to make, and interview mode. Use `[owner-gate]` only for go, destructive (delete, clean-up), publish/push/share, money, privacy, a template `[human]` step, a decision the owner said they want to make, and interview mode. The closing proceed question of `ask-one-by-one` counts as go.
 
 Never self-answer a question about go, approval, owner review, delete or overwrite, push, publish, share, deploy, money or privacy: ask again with `[owner-gate]`.
 

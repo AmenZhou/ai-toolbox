@@ -103,7 +103,7 @@ has the same shape and more wording rules.) Fill the tool fields like this:
 - Every question to the owner goes through `AskUserQuestion`, never as plain text at the end of a reply, except when `AskUserQuestion` is unavailable (headless).
   In that case ask the same question as plain text with numbered options, one at a time, and wait for the reply.
 - The plain-text "say go" stop of a task plan is a status line: the go-gate stop is a status line, not a question.
-- Use `[owner-gate]` only for go, destructive (delete, clean-up), publish/push/share, money, privacy, a template `[human]` step, a decision the owner said they want to make, and interview mode. A question that starts with `[owner-gate]` passes the gate hook at once; any other first question is denied once.
+- Use `[owner-gate]` only for go, destructive (delete, clean-up), publish/push/share, money, privacy, a template `[human]` step, a decision the owner said they want to make, and interview mode. The closing proceed question (step 5) counts as go. A question that starts with `[owner-gate]` passes the gate hook at once; any other first question may be denied once.
 - The answers are logged, so never paste secrets into answers.
 - If the user says "enough" or "just decide", jump to the recap using the recommended options.
 

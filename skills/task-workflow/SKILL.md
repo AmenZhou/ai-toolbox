@@ -76,7 +76,7 @@ executor from the file count, because one file can be a whole deck. **Descriptio
   - `<id> comments` in `reads` means that step's comment list from `## Owner Gate` or `## Review Log`, copied word for word.
   - Never pass this task file, earlier rounds or your own summary. They anchor the reviewer.
   - Fix the comments, log them, and start the next round with a new agent.
-  - Earlier rounds keep the rule: fix the comments, log them, and start a fresh round. Close the phase ✅ only when max_rounds is reached and the final round's comments are all accuracy-only (all fixed and logged under `## Review Log`).
+  - Earlier rounds keep the rule: fix the comments, log them, and start a fresh round. Also close the phase ✅ when max_rounds is reached and the final round's comments are all accuracy-only (all fixed and logged under `## Review Log`); a round with zero comments closes it as before.
   - An accuracy-only fix is a change that makes the file match a named source file, quotes that source in its log line, and adds no claim or number that is not in that source. With no source, ask.
   - Any other leftover at the round limit: fix what you can, log it, and stop the phase ❌. Use `needs:` owner decision, `why:` review round limit reached, `to_clear:` "one more round" or "accept as is". A comment that disputes a meaning or claim is never accuracy-only: it always goes to `needs:`.
 
@@ -107,7 +107,7 @@ executor from the file count, because one file can be a whole deck. **Descriptio
    prompt cannot give, at most 2 questions, each with a suggested default. For any input still missing, use the
    default and say so.
 3. **Show** a phase table (number, id, kind, executor, done when), the inputs, and any missing access.
-   There is no separate write-the-plan question: write the plan with status `awaiting_go` and let the go-gate show the recap. The owner changes things as a reply to the go-gate: reply to the go-gate with: change it for this task only, or change the template too.
+   There is no separate write-the-plan question: the plan is written next with status `awaiting_go` and the go-gate shows the recap. The owner changes things as a reply to the go-gate: reply to the go-gate with: change it for this task only, or change the template too.
    A change for this task only goes in the plan, not the template.
 4. **Write the plan** with the mapping above. `{ID}` = UTC `YYYYMMDD-HHMMSS`. Append
    `| {ID} | <summary> | <mode> | 1 | awaiting_go | <UTC timestamp> |` to `## Task Registry` in `project.md`,
@@ -116,7 +116,8 @@ executor from the file count, because one file can be a whole deck. **Descriptio
    ```
    Task plan {ID} written from template <name>@<version> to .orchestrate/tasks/{ID}.md and registered in
    project.md — status: awaiting_go. Nothing has been executed. Run `/orch resume`, pick {ID}, then "go"
-   or "go auto" to run it.
+   or "go auto" to run it. To change the plan, reply to the go-gate with: change it for this task only,
+   or change the template too.
    ```
    Never start a phase, and never set the row to `running`.
 
