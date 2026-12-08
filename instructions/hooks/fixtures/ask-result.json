@@ -1,0 +1,33 @@
+{
+  "questions": [
+    {
+      "question": "Which color should the demo title use? Blue is the current default.",
+      "header": "Color",
+      "options": [
+        {"label": "Blue (Recommended)", "description": "Keeps the current look; no extra work.", "preview": "Title: blue"},
+        {"label": "Green", "description": "A new look; one more style rule."}
+      ],
+      "multiSelect": false
+    },
+    {
+      "question": "Which sample sections should be included?",
+      "header": "Sections",
+      "options": [
+        {"label": "Intro", "description": "A short opening section."},
+        {"label": "Details", "description": "The main body."},
+        {"label": "Appendix", "description": "Extra material at the end."}
+      ],
+      "multiSelect": true
+    }
+  ],
+  "answers": {
+    "Which color should the demo title use? Blue is the current default.": "Blue (Recommended)",
+    "Which sample sections should be included?": "Intro, Details"
+  },
+  "annotations": {
+    "Which color should the demo title use? Blue is the current default.": {
+      "preview": "Title: blue",
+      "notes": "Keep it blue for now."
+    }
+  }
+}

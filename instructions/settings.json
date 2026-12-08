@@ -165,7 +165,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "@@HOME@@/.claude/hooks/wiki-research-gate.sh"
+            "command": "@@HOME@@/.claude/hooks/ask-gate.sh",
+            "timeout": 5
           }
         ]
       },
@@ -234,6 +235,16 @@
             "type": "command",
             "command": "mkdir -p ~/apps/ai-console/logs && jq -r 'if (.tool_input.command // \"\") | test(\"graphify\") then \"[\" + (now | strftime(\"%Y-%m-%dT%H:%M:%SZ\")) + \"] Bash | \" + .tool_input.command else empty end' >> ~/apps/ai-console/logs/tool-usage.log 2>/dev/null || true",
             "async": true
+          }
+        ]
+      },
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "@@HOME@@/.claude/hooks/owner-answers-log.sh",
+            "timeout": 5
           }
         ]
       }

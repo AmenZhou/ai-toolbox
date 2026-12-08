@@ -1,0 +1,19 @@
+{
+  "session_id": "fixture-session",
+  "cwd": "/work/demo",
+  "hook_event_name": "PreToolUse",
+  "tool_name": "AskUserQuestion",
+  "tool_input": {
+    "questions": [
+      {
+        "question": "Which layout should the sample page use? Both fit the content; the second needs one more file.",
+        "header": "Layout",
+        "options": [
+          {"label": "Single column (Recommended)", "description": "Simple and quick to build; less room for side notes.", "preview": "One column"},
+          {"label": "Two columns", "description": "More room for notes; one more file to keep."}
+        ],
+        "multiSelect": false
+      }
+    ]
+  }
+}
