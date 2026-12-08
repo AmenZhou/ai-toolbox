@@ -21,9 +21,10 @@ lines="$(printf '%s' "$in" | jq -c --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
      notes: ($an[$q].notes? // "")}' 2>/dev/null)" || exit 0
 [ -n "$lines" ] || exit 0
 
-mkdir -p "$(dirname "$LOG")" 2>/dev/null || exit 0
+( umask 077; mkdir -p "$(dirname "$LOG")" ) 2>/dev/null || exit 0
 if [ ! -e "$LOG" ]; then
-  { : >> "$LOG" && chmod 600 "$LOG"; } 2>/dev/null || exit 0
+  ( umask 077; : >> "$LOG" ) 2>/dev/null || exit 0
+  chmod 600 "$LOG" 2>/dev/null
 fi
 printf '%s\n' "$lines" >> "$LOG" 2>/dev/null
 exit 0

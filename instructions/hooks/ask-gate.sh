@@ -43,7 +43,7 @@ iso() { date -u -r "$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "@$1" +%Y-
 
 # One tab-separated line: time, session, decision, header, key. Never fails the hook.
 log() {
-  { mkdir -p "$(dirname "$LOG")" && printf '%s\t%s\t%s\t%s\t%s\n' "$(iso "$NOW")" "$SESSION" "$1" "$HEADER" "$KEY" >> "$LOG"; } 2>/dev/null
+  ( umask 077; mkdir -p "$(dirname "$LOG")" && printf '%s\t%s\t%s\t%s\t%s\n' "$(iso "$NOW")" "$SESSION" "$1" "$HEADER" "$KEY" >> "$LOG" ) 2>/dev/null
   return 0
 }
 allow() { DECIDED=1; log "$1"; exit 0; }
@@ -76,9 +76,16 @@ parsed="$(printf '%s' "$in" | jq -r --arg hard "$HARD_RE" --arg strong "$STRONG_
     ] | map(tostring) | join("\t")' 2>/dev/null)" || exit 0
 [ -n "$parsed" ] || exit 0
 
-IFS=$'\t' read -r f_owner f_hard f_checked f_session f_header f_src <<EOF
-$parsed
-EOF
+# Split on tabs with parameter expansion (a here-document writes a temp file on bash 3.2).
+# A good parse has 6 fields: true/false first, "x"-prefixed session and source. Anything else fails open.
+f_owner="${parsed%%$'\t'*}"; rest="${parsed#*$'\t'}"
+f_hard="${rest%%$'\t'*}"; rest="${rest#*$'\t'}"
+f_checked="${rest%%$'\t'*}"; rest="${rest#*$'\t'}"
+f_session="${rest%%$'\t'*}"; rest="${rest#*$'\t'}"
+f_header="${rest%%$'\t'*}"; f_src="${rest#*$'\t'}"
+case "$f_owner" in true|false) ;; *) exit 0 ;; esac
+case "$f_session" in x*) ;; *) exit 0 ;; esac
+case "$f_src" in x*) ;; *) exit 0 ;; esac
 SESSION="${f_session#x}"
 HEADER="${f_header#x}"
 KEY="$(printf '%s' "${f_src#x}" | shasum 2>/dev/null | cut -c1-12)"
@@ -99,7 +106,7 @@ if awk -F'\t' -v s="$SESSION" -v n="$NOW" '$1==s && n-$3<=600 {f=1} END{exit !f}
 fi
 
 # Write the key first; deny only if that worked, so a broken state file never blocks a question.
-if ! { mkdir -p "$(dirname "$STATE")" && printf '%s\t%s\t%s\n' "$SESSION" "$KEY" "$NOW" >> "$STATE"; } 2>/dev/null; then
+if ! ( umask 077; mkdir -p "$(dirname "$STATE")" && printf '%s\t%s\t%s\n' "$SESSION" "$KEY" "$NOW" >> "$STATE" ) 2>/dev/null; then
   allow fail-open
 fi
 DECIDED=1
@@ -109,4 +116,5 @@ if [ -n "$HEADER" ]; then
 else
   reask="the same question text"
 fi
-deny "${DENY_TEXT/__REASK__/$reask}"
+# No ${var/pat/rep} here: bash 5.2+ treats & and \ in the replacement specially.
+deny "${DENY_TEXT%%__REASK__*}${reask}${DENY_TEXT#*__REASK__}"

@@ -14,7 +14,11 @@ SETTINGS="$HERE/../settings.json"
 FIX="$HERE/fixtures"
 SCR="${ASK_GATE_TEST_DIR:-$HOME/apps/ai-console/tmp/self-answer-gate/test-run}"
 REPLAY="${ASK_GATE_REPLAY:-$HOME/apps/ai-console/tmp/self-answer-gate/replay-questions.jsonl}"
-mkdir -p "$SCR" || { echo "FAIL cannot create $SCR"; exit 1; }
+# Bash that runs the hooks: TEST_BASH (a name on PATH or a path), default /bin/bash (3.2 on macOS).
+# Run the script once more with TEST_BASH=bash to cover the bash found on PATH (for example Homebrew 5.x).
+TB="$(command -v "${TEST_BASH:-/bin/bash}")" || { echo "FAIL no such bash: ${TEST_BASH}"; exit 1; }
+echo "hooks run under: $TB ($("$TB" -c 'echo $BASH_VERSION'))"
+mkdir -p "$SCR" ||{ echo "FAIL cannot create $SCR"; exit 1; }
 ST="$SCR/state.txt"
 LG="$SCR/gate.log"
 NOW=1000000
@@ -47,7 +51,7 @@ pl() { plm "$1" "$2" "$3" "${4:-}" "${5:-}"; }
 # Run the gate on a payload (arg 1) with optional extra env assignments (args 2..).
 grun() {
   local json="$1"; shift
-  printf '%s' "$json" | env ASK_GATE_STATE="$ST" ASK_GATE_LOG="$LG" ASK_GATE_NOW="$NOW" "$@" /bin/bash "$GATE" >"$SCR/out" 2>"$SCR/err"
+  printf '%s' "$json" | env ASK_GATE_STATE="$ST" ASK_GATE_LOG="$LG" ASK_GATE_NOW="$NOW" "$@" "$TB" "$GATE" >"$SCR/out" 2>"$SCR/err"
   RC=$?
   OUT="$(cat "$SCR/out")"
   ERR="$(cat "$SCR/err")"
@@ -150,6 +154,12 @@ grun "$(pl "$S" '' 'Which size is right?')"
 case "$ERR" in *'ask again with the same question text'*) ok "SA-16 empty header wording" ;; *) bad "SA-16 empty header wording" ;; esac
 case "$ERR" in *'with the header `'*) bad "SA-16 empty header has no header wording" ;; *) ok "SA-16 empty header has no header wording" ;; esac
 
+reset; ns
+HDR='A&B \1 \\ $HOME `x` "q"'
+grun "$(pl "$S" "$HDR" 'Which one?')"
+case "$ERR" in *"the header \`$HDR\` (printed verbatim)"*) ok "SA-16 header with & and backslash printed verbatim" ;; *) bad "SA-16 header with & and backslash printed verbatim" "$ERR" ;; esac
+case "$ERR" in *__REASK__*) bad "no placeholder left in deny text" ;; *) ok "no placeholder left in deny text" ;; esac
+
 echo "== gate: checked and marker (SA-18, SA-29, SA-30, SA-42)"
 reset
 ns; gcase "SA-18 Checked at start" 0 allow-checked "$(pl "$S" Alpha 'Checked: found nothing in specs. Which color?')"
@@ -217,6 +227,11 @@ rm -rf "$SCR/missing"
 grun "$(pl "$S" Layout 'Which color?')" ASK_GATE_STATE="$SCR/missing/sub/state"
 check "missing state folder is created, key written, denied" "2/1" "$RC/$(wc -l < "$SCR/missing/sub/state" | tr -d ' ')"
 reset; ns
+printf '#!/bin/sh\nprintf "true\\ttrue\\ttrue"\n' > "$SCR/fakebin/jq"
+grun "$good" PATH="$SCR/fakebin:$PATH"
+check "FIX-1 jq output with too few fields: exit 0, logged fail-open, nothing written" "0/fail-open/0" "$RC/$(dec)/$(wc -l < "$ST" | tr -d ' ')"
+printf '#!/bin/sh\nexit 2\n' > "$SCR/fakebin/jq"
+reset; ns
 grun "$(pl "$S" Layout 'Which color?')" ASK_GATE_TEST_FAIL=1
 check "injected error after parsing: exit 0" 0 "$RC"
 
@@ -240,7 +255,7 @@ echo "== owner-answers log (SA-9, SA-10, SA-11, SA-48)"
 AL="$SCR/answers.jsonl"
 rm -f "$AL"
 post="$(jq -nc --slurpfile f "$FIX/ask-result.json" '{session_id: "s1", cwd: "/work/demo", tool_name: "AskUserQuestion", tool_response: $f[0]}')"
-printf '%s' "$post" | OWNER_ANSWERS_LOG="$AL" /bin/bash "$LOGHOOK"; check "SA-9 exit 0" 0 "$?"
+printf '%s' "$post" | OWNER_ANSWERS_LOG="$AL" "$TB" "$LOGHOOK"; check "SA-9 exit 0" 0 "$?"
 check "SA-9 one line per answered question" 2 "$(wc -l < "$AL" | tr -d ' ')"
 jq -e . "$AL" >/dev/null && ok "SA-9 every line parses" || bad "SA-9 every line parses"
 jq -e 'keys == ["answer","cwd","header","notes","question","session","ts"]' "$AL" >/dev/null && ok "SA-10 exact field set" || bad "SA-10 exact field set"
@@ -250,21 +265,33 @@ check "SA-10 first line: header, answer, notes" "Color|Blue (Recommended)|Keep i
 check "SA-10 multiSelect answer stays one string" "Sections|Intro, Details|" "$(tail -n 1 "$AL" | jq -r '"\(.header)|\(.answer)|\(.notes)"')"
 perm="$(stat -f %Lp "$AL" 2>/dev/null || stat -c %a "$AL")"
 check "SA-48 mode 600" 600 "$perm"
-printf '%s' "$post" | jq -c '.tool_response.questions[0].question = "changed"' | OWNER_ANSWERS_LOG="$SCR/answers-nohdr.jsonl" /bin/bash "$LOGHOOK"
+# FIX-6: 600 from creation. A no-op chmod on PATH and a wide umask would expose a log created at 644.
+mkdir -p "$SCR/nochmod"
+printf '#!/bin/sh\nexit 0\n' > "$SCR/nochmod/chmod"
+chmod +x "$SCR/nochmod/chmod"
+rm -rf "$SCR/fresh"
+( umask 000; printf '%s' "$post" | env PATH="$SCR/nochmod:$PATH" OWNER_ANSWERS_LOG="$SCR/fresh/logs/a.jsonl" "$TB" "$LOGHOOK" )
+perm="$(stat -f %Lp "$SCR/fresh/logs/a.jsonl" 2>/dev/null || stat -c %a "$SCR/fresh/logs/a.jsonl")"
+check "FIX-6 answers log is 600 without the chmod, umask 000" 600 "$perm"
+rm -rf "$SCR/fresh"
+( umask 000; printf '%s' "$(pl s9 Layout 'Which color?')" | env ASK_GATE_STATE="$SCR/fresh/st" ASK_GATE_LOG="$SCR/fresh/gl" ASK_GATE_NOW="$NOW" "$TB" "$GATE" >/dev/null 2>&1 )
+perm="$(stat -f %Lp "$SCR/fresh/st" "$SCR/fresh/gl" 2>/dev/null | tr '\n' ' ' || stat -c %a "$SCR/fresh/st" "$SCR/fresh/gl")"
+check "FIX-6 gate state and log are 600, umask 000" "600 600 " "$perm"
+printf '%s' "$post" | jq -c '.tool_response.questions[0].question = "changed"' | OWNER_ANSWERS_LOG="$SCR/answers-nohdr.jsonl" "$TB" "$LOGHOOK"
 check "SA-10 unmatched question has header empty" "" "$(head -n 1 "$SCR/answers-nohdr.jsonl" | jq -r '.header')"
 rm -f "$SCR/answers-one.jsonl"
-printf '%s' "$post" | jq -c 'del(.tool_response.answers[.tool_response.questions[1].question])' | OWNER_ANSWERS_LOG="$SCR/answers-one.jsonl" /bin/bash "$LOGHOOK"
+printf '%s' "$post" | jq -c 'del(.tool_response.answers[.tool_response.questions[1].question])' | OWNER_ANSWERS_LOG="$SCR/answers-one.jsonl" "$TB" "$LOGHOOK"
 check "SA-9 one key adds one line" 1 "$(wc -l < "$SCR/answers-one.jsonl" | tr -d ' ')"
 rm -f "$SCR/answers-none.jsonl"
-printf '%s' '{"session_id":"s1","tool_response":{"questions":[]}}' | OWNER_ANSWERS_LOG="$SCR/answers-none.jsonl" /bin/bash "$LOGHOOK"
+printf '%s' '{"session_id":"s1","tool_response":{"questions":[]}}' | OWNER_ANSWERS_LOG="$SCR/answers-none.jsonl" "$TB" "$LOGHOOK"
 check "SA-9 no answers: exit 0, no line" "0/no" "$?/$([ -e "$SCR/answers-none.jsonl" ] && echo yes || echo no)"
 for bad_in in 'not json' ''; do
   rm -f "$SCR/answers-bad.jsonl"
-  printf '%s' "$bad_in" | OWNER_ANSWERS_LOG="$SCR/answers-bad.jsonl" /bin/bash "$LOGHOOK"
+  printf '%s' "$bad_in" | OWNER_ANSWERS_LOG="$SCR/answers-bad.jsonl" "$TB" "$LOGHOOK"
   check "SA-11 input [$bad_in]: exit 0, no line" "0/no" "$?/$([ -e "$SCR/answers-bad.jsonl" ] && echo yes || echo no)"
 done
-printf '%s' "$post" | OWNER_ANSWERS_LOG="$SCR/regular/x.jsonl" /bin/bash "$LOGHOOK"; check "SA-11 unwritable log: exit 0" 0 "$?"
-printf '%s' "$post" | env PATH=/nonexistent OWNER_ANSWERS_LOG="$SCR/answers-nojq.jsonl" /bin/bash "$LOGHOOK"; check "SA-11 no jq: exit 0" 0 "$?"
+printf '%s' "$post" | OWNER_ANSWERS_LOG="$SCR/regular/x.jsonl" "$TB" "$LOGHOOK"; check "SA-11 unwritable log: exit 0" 0 "$?"
+printf '%s' "$post" | env PATH=/nonexistent OWNER_ANSWERS_LOG="$SCR/answers-nojq.jsonl" "$TB" "$LOGHOOK"; check "SA-11 no jq: exit 0" 0 "$?"
 
 echo "== ask-stats (SA-25, SA-26)"
 SN=2000000
@@ -287,7 +314,7 @@ SA="$SCR/stats-answers.jsonl"
   printf '{"ts":"%s","session":"s","cwd":"c","header":"Scope","question":"q4","answer":"my own words","notes":""}\n' "$inw"
   printf '{"ts":"%s","session":"s","cwd":"c","header":"Scope","question":"q5","answer":"Old (Recommended)","notes":""}\n' "$old"
 } > "$SA"
-sout="$(ASK_GATE_LOG="$SG" OWNER_ANSWERS_LOG="$SA" ASK_STATS_NOW="$SN" /bin/bash "$STATS")"
+sout="$(ASK_GATE_LOG="$SG" OWNER_ANSWERS_LOG="$SA" ASK_STATS_NOW="$SN" "$TB" "$STATS")"
 for want in 'asks 8' 'denied-once 3' 're-asked 1' 'hard-gate 2' 'owner-gate 1' 'checked 1' 'recommended 50%' 'Layout 2 100%' 'Scope 2 0%'; do
   printf '%s\n' "$sout" | grep -qx "$want" && ok "stats: $want" || bad "stats: $want" "$sout"
 done
@@ -295,9 +322,9 @@ done
   printf '%s\ts\tallow-hard\tH\tk\n' "$(iso_of $((cutsec + 1)))"
   printf '%s\ts\tallow-hard\tH\tk\n' "$(iso_of $((cutsec - 1)))"
 } > "$SCR/stats-edge.log"
-check "stats: window edge (one second in counted, one out not)" "asks 1" "$(ASK_GATE_LOG="$SCR/stats-edge.log" OWNER_ANSWERS_LOG="$SCR/none.jsonl" ASK_STATS_NOW="$SN" /bin/bash "$STATS" | head -n 1)"
+check "stats: window edge (one second in counted, one out not)" "asks 1" "$(ASK_GATE_LOG="$SCR/stats-edge.log" OWNER_ANSWERS_LOG="$SCR/none.jsonl" ASK_STATS_NOW="$SN" "$TB" "$STATS" | head -n 1)"
 snap="$(cksum < "$SG")"
-check "SA-26 missing log: no data, exit 0" "no data/0" "$(ASK_GATE_LOG="$SCR/does-not-exist.log" /bin/bash "$STATS")/$?"
+check "SA-26 missing log: no data, exit 0" "no data/0" "$(ASK_GATE_LOG="$SCR/does-not-exist.log" "$TB" "$STATS")/$?"
 check "SA-26 read-only" "$snap" "$(cksum < "$SG")"
 
 echo "== meta: a wrong expectation makes the script fail (SA-19)"
@@ -316,7 +343,7 @@ if [ -f "$REPLAY" ]; then
     q="$(printf '%s' "$line" | jq -r '.question')"
     jq -nc --arg s "replay$rn" --arg h "$h" --arg q "$q" \
       '{session_id: $s, tool_name: "AskUserQuestion", tool_input: {questions: [{header: $h, question: $q, options: [], multiSelect: false}]}}' \
-      | env ASK_GATE_STATE="$RST" ASK_GATE_LOG="$RLG" ASK_GATE_NOW="$NOW" /bin/bash "$GATE" >/dev/null 2>&1
+      | env ASK_GATE_STATE="$RST" ASK_GATE_LOG="$RLG" ASK_GATE_NOW="$NOW" "$TB" "$GATE" >/dev/null 2>&1
   done < "$REPLAY"
   echo "replay: allow-hard $(cut -f3 "$RLG" | grep -c '^allow-hard$'), deny-first $(cut -f3 "$RLG" | grep -c '^deny-first$')"
 else
