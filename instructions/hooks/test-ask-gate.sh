@@ -103,7 +103,10 @@ for t in 'Delete these files?' 'Deleting old logs?' 'Move these files?' 'Push th
   'Replace the old config?' 'Rename the folder?' 'Rewrite history?' 'Restart the service?' \
   'Apply the terraform plan?' 'Is this for production?' 'Purchase a licence?' 'Subscribe to the plan?' \
   'Is the invoice paid?' 'Buy the domain?' 'Launch the campaign?' \
-  'Does slide 7 look right? Your look please.' 'Does the page look right?' 'Your review of the new slide?'; do
+  'Does slide 7 look right? Your look please.' 'Does the page look right?' 'Your review of the new slide?' \
+  'Get rid of the old drafts?' 'Tidy up the scratch folder?' 'The run costs about 30 dollars, OK?' 'Costs €5, fine?' \
+  'Use 20 EUR of API credit?' 'Happy with the deck?' 'Is the spec OK as written?' 'Accept the final version?' \
+  'Put the API key in the config file?' "Store the customers' phone numbers in the log?"; do
   ns; gcase "hard: $t" 0 allow-hard "$(pl "$S" Topic "$t")"
 done
 for t in 'Should the form use blue?' 'Which good default?' 'Rebase onto release/example-7 first?' \
@@ -242,14 +245,14 @@ cp "$GATE" "$LOGHOOK" "$SCR/home/.claude/hooks/"
 reset; ns
 cmd="$(jq -r '.hooks.PreToolUse[]|select(.matcher=="AskUserQuestion")|.hooks[0].command' "$SETTINGS")"
 cmd="${cmd//$PH/$SCR/home}"
-printf '%s' "$(pl "$S" Layout 'Which color?')" | env ASK_GATE_STATE="$ST" ASK_GATE_LOG="$LG" ASK_GATE_NOW="$NOW" bash -c "$cmd" >/dev/null 2>&1
+printf '%s' "$(pl "$S" Layout 'Which color?')" | env ASK_GATE_STATE="$ST" ASK_GATE_LOG="$LG" ASK_GATE_NOW="$NOW" PATH="${TB%/*}:$PATH" bash -c "$cmd" >/dev/null 2>&1
 check "settings PreToolUse command denies a trivial question" 2 "$?"
 pcmd="$(jq -r '.hooks.PostToolUse[]|select(.matcher=="AskUserQuestion")|.hooks[0].command' "$SETTINGS")"
 pcmd="${pcmd//$PH/$SCR/home}"
 AL="$SCR/cmd-answers.jsonl"
 rm -f "$AL"
 jq -nc --slurpfile f "$FIX/ask-result.json" '{session_id: "s1", cwd: "/work/demo", tool_name: "AskUserQuestion", tool_response: $f[0]}' \
-  | OWNER_ANSWERS_LOG="$AL" bash -c "$pcmd" >/dev/null 2>&1
+  | env PATH="${TB%/*}:$PATH" OWNER_ANSWERS_LOG="$AL" bash -c "$pcmd" >/dev/null 2>&1
 check "settings PostToolUse command logs the fixture" "0/2" "$?/$(wc -l < "$AL" | tr -d ' ')"
 
 echo "== owner-answers log (SA-9, SA-10, SA-11, SA-48)"

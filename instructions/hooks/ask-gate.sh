@@ -12,14 +12,15 @@ LOG="${ASK_GATE_LOG:-$HOME/apps/ai-console/logs/ask-gate.log}"
 HARD_RE='
   \bgo\b | go[ ]auto | go-gate
   | \bdelet | \bremov | \brm\b | \bmv\b | \bmov(e|ing)\b | overwrit | \bdrop\b | discard | \bwipe | \bforce | \breset\b
-  | clean[ ]?up | \bprun | \bpurg | \berase | \btrash | \barchiv | uninstall | \brevert | roll[ ]?back | \bkill\b
+  | get[ ]rid | \btidy | clean[ ]?up | \bprun | \bpurg | \berase | \btrash | \barchiv | uninstall | \brevert | roll[ ]?back | \bkill\b
   | \bpush | \bpublish | \bdeploy | \bmerg | \bcommit | \bsend\b | \bemail | \bpost\b | \bupload | \bship\b
   | \bPR\b | \bMR\b | pull[ ]request | merge[ ]request | \bshar(e|ing)\b | \bpublic\b
   | kubectl | \bhelm\b
-  | \bmoney | \bspend | \bbudget | cost[ ]over | \bprice | \bpay | \busd\b | \$[ ]?[0-9] | billing | \bcharge | quota
-  | \bprivacy | \blegal | \bcredential | \bsecret | \bpassword | \bPII\b | personal[ ]data
+  | \bmoney | \bspend | \bbudget | cost[ ]over | \bprice | \bpay | \busd\b | \bdollars?\b | € | \beur\b | \$[ ]?[0-9] | billing | \bcharge | quota
+  | \bprivacy | \blegal | \bcredential | \bsecret | \bpassword | \bPII\b | personal[ ]data | api[ ]key | phone[ ]number
   | sensitive | confidential | consent | gdpr | \bprivate\b
   | \bapprov | sign-?off | your[ ]yes | \bspec[ ]approval | final[ ]look | owner[ ]review | \byour[ ]look | look(s)?[ ]right | \byour[ ]review | interview[ ]me
+  | happy[ ]with | as[ ]written | \baccept[ ]the
   | \bexecut | kick[ ]off | \bproceed
   | \breplac | \brenam | \brewrit | \brestart | terraform | \bprod(uction)?\b
   | \bpurchas | \bsubscri | \bpaid\b | \bbuy\b | \blaunch
