@@ -9,7 +9,7 @@ A unified project orchestrator for Claude Code. Break any task into structured p
 - **Decomposes** your task into 2–6 phases and routes each to the right sub-skill or runs it inline
 - **Keeps shared context** in `.orchestrate/project.md` — every task in a project shares the same state
 - **Runs a watchdog** (`tend` mode) via a background launchd job that drains the inbox, advances stalled tasks, and notifies when human input is needed
-- **Gates or auto-runs** — one `go` approves the plan and its manifest of gated actions; the run then asks only about actions outside the manifest or when a blocked phase leaves nothing else to run
+- **Gates or auto-runs** — one `go` approves the plan and its manifest of gated actions; outside the manifest the phase is parked and the owner is asked once, when nothing else can run
 
 ---
 
@@ -47,7 +47,7 @@ After a plan is presented:
 
 | Reply | Effect |
 |-------|--------|
-| `go` | Approve the plan and its manifest, then run it (asks only outside the manifest) |
+| `go` | Approve the plan and its manifest, then run it (outside the manifest the phase is parked and the owner is asked once, when nothing else can run) |
 | `go auto` | Run all remaining phases without gates |
 | *(describe a change)* | Revise the plan, then re-present |
 | `abort` | Stop immediately |

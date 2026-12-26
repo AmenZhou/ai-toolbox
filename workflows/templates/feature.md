@@ -24,14 +24,15 @@ mode: gated
 - No paid model call, no live service and no shared resource (a running stack, a shared port or image name) is used without the owner's yes in spend-gate. Record the state before and restore it after. The play-test may need a server or a port: name it in spend-gate.
 - A spec status follows its evidence: a new requirement is Proposed, or Decided with the owner's date; it becomes Building when code lands on the branch, and Built only after a merge to main.
 - Optional step field `manifest:` = the gated actions the step may take, by exact name (pushed branch, download, port, spend cap, deleted or overwritten path, spec file updated); omit it when there are none.
-- Every gated action a step may take is listed in that step's `manifest:`; the plan's `## Manifest` collects them and the one "go" approves it; an action outside it asks the owner. A conditional manifest item keeps its condition; the manifest records that the go covers it.
-- Ask before deleting, moving or overwriting a file. No compound shell commands. Scratch files go under @@HOME@@/apps/ai-console/tmp/.
+- Every gated action a step may take is listed in that step's `manifest:`; the plan's `## Manifest` collects them and the one "go" approves it; outside the manifest the phase is parked and the owner is asked once, when nothing else can run. A conditional manifest item keeps its condition; the manifest records that the go covers it.
+- Ask before deleting, moving or overwriting a file, unless the action is in the manifest. No compound shell commands. Scratch files go under @@HOME@@/apps/ai-console/tmp/.
 
 ## Steps
 
 ### worktree [agent]
 executor: inline
 do: Follow the checkout-worktree skill: create the worktree @@HOME@@/apps/<repo folder name>-{slug} on a new branch feature/{slug} from {base_branch} of {repo}, and register it in workspace.local.md. Stop if the folder or the branch already exists. Run {test_command} once as the baseline and record the result.
+manifest: create the worktree @@HOME@@/apps/<repo folder name>-{slug} (outside the project root), and register it in @@HOME@@/apps/ai-console/workspace.local.md
 outputs: @@HOME@@/apps/<repo folder name>-{slug}
 done when: The worktree exists on feature/{slug}, it is registered, and the baseline test result is recorded (pass count, or the failures that exist before any change).
 

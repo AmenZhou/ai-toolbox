@@ -119,7 +119,7 @@ On "grant"/"grant global": merge missing entries into settings, confirm `✓ Per
 - None found → ask "What task would you like to orchestrate?"
 - One or more found → list `[ID] <task> — phase X/Y (<status>)`. Files with `mode: pending` older than 7 days are abandoned — list separately, offer to delete.
 - **Always wait for user to pick an ID** — never auto-load.
-- On resume: restore `mode`. If `pending`, re-present plan. If `auto`, continue immediately. Read the tail of `.orchestrate/logs/{ID}-learned.md` (the Learning Ledger) and the `## Plan changes` section before choosing the next phase, so nothing learned in the earlier session is lost; also re-check each `parked` phase's `to_clear:` (see Step C ❌ branch).
+- On resume: restore `mode`. If `pending`, re-present plan. If `manifest_approved:` is set (mode `gated` or `auto`), continue without a new go: the go was already given. The Session Budget yield therefore costs one resume, never a question. Read the tail of `.orchestrate/logs/{ID}-learned.md` (the Learning Ledger) and the `## Plan changes` section before choosing the next phase, so nothing learned in the earlier session is lost; also re-check each `parked` phase's `to_clear:` (see Step C ❌ branch).
 - `awaiting_critic` on resume: check `captured_output`. If present: skip pre-critic write, go directly to inline assessment. If absent: reset to `pending`, increment retries, re-invoke.
 
 **`resume` must be the full input.** Any other input is a new task.
@@ -171,13 +171,13 @@ Precedence: reasoning > execution > simple > instructional.
 
 - `depends_on`: phase numbers that must complete first
 - `acceptance_criteria`: 2–3 done-statements for execution/reasoning phases
-- `gate_tier`: `light` | `moderate` | `heavy` — computed per the **Gate Tier** section below; determines whether the phase is parked by the **pre-run manifest check** (only a Priority-1 or owner-gate-category action that is not in the plan's `## Manifest`)
+- `gate_tier`: `light` | `moderate` | `heavy` — computed per the **Gate Tier** section below; `heavy` marks a Priority-1 match; the **pre-run manifest check** does the parking (a Priority-1 or owner-gate-category action not in the plan's `## Manifest`), whatever the tier
 
 ---
 
 ## Gate Tier
 
-Every execution/reasoning phase gets a `gate_tier` — `light`, `moderate`, or `heavy` — computed once at Phase Classification Step 3. It governs whether the phase is parked for approval by the pre-run manifest check (see **Execution Loop**); the plan's `## Manifest` (see **Plan Presentation**) decides whether a Priority-1 action still needs that approval. Evaluate in this priority order; **first match wins**:
+Every execution/reasoning phase gets a `gate_tier` — `light`, `moderate`, or `heavy` — computed once at Phase Classification Step 3. `heavy` marks a Priority-1 match. The pre-run manifest check (see **Execution Loop**) does the parking regardless of tier; the plan's `## Manifest` (see **Plan Presentation**) decides whether a Priority-1 action still needs approval. Priority 2 only adds the moderate audit note. Evaluate in this priority order; **first match wins**:
 
 **Priority 1 — Destructive-override (always `heavy`, no exceptions).** If any action in this phase's declared scope includes:
 - `git push` (any form)
@@ -187,7 +187,7 @@ Every execution/reasoning phase gets a `gate_tier` — `light`, `moderate`, or `
 - bare `mv` (any invocation — not only `mv -f`)
 - bare `rm` (any invocation — not only `rm -rf`)
 - credential/secret rotation
-- a file write outside the project root
+- a file write outside the project root (the **project root** is the directory whose `.orchestrate/` holds the task file). A write to a path the phase names as its declared output (`outputs:` or Description, shown to the owner at the go) is covered by the go and is not parked; any other outside write needs a manifest line.
 
 → `gate_tier: heavy`. This is the same permission set the **Permission Check** section above already tracks (`Bash(mv:*)`, `Bash(rm:*)`, `Bash(git push:*)`) — Permission Check governs whether the action is *allowed at all*; this list governs whether an otherwise-permitted action still needs a human look, and the Manifest decides whether that look is already given (an action named in the approved `## Manifest` runs; one outside it is parked before it runs). Don't maintain the list twice — this is the canonical copy.
 
@@ -221,7 +221,7 @@ If Priority 4's matrix would land on `light`, bump to `moderate`. If the matrix 
 
 "Heavy, in or not in the manifest" applies only to a Priority-1 match: a manifest lists only actions. A phase that is `heavy` by the matrix alone (6+ files and >250 lines) with no Priority-1 action has nothing to list, so it behaves as `moderate` (audit note, no pause).
 
-A Priority-1 or owner-gate-category action outside the manifest is the only case where either mode still stops — see the pre-run manifest check in the **Execution Loop** and the Auto Mode Loop's exception below. It is an `[owner-gate]`: the phase is parked before it runs with `needs: owner approval of <action>` (see Step C ❌ branch), independent phases keep running, and the owner is asked once when nothing else can run. The owner-gate categories (go, delete or overwrite, push/publish/share, money, privacy, a template `[human]` step, a decision the owner said they want to make, a spec update the owner wants to decide) always gate when not in the manifest.
+A Priority-1 or owner-gate-category action outside the manifest is the only case where either mode still stops — see the pre-run manifest check in the **Execution Loop** and the Auto Mode Loop's exception below. It is an `[owner-gate]`: the phase is parked before it runs with `needs: owner approval of <action>` (see Step C ❌ branch), independent phases keep running, and the owner is asked once when nothing else can run. The owner-gate categories (go, delete or overwrite, push/publish/share, money, privacy, a template `[human]` step, a decision the owner said they want to make, a spec update the owner wants to decide) always gate when not in the manifest. **Overwrite** means replacing or deleting an existing file that is not a declared output of the phase and was not created by this task; editing the files the phase declares (its outputs/`files_changed`) is not an overwrite. The spec question is asked once at plan time and listed as a manifest line (see **Plan Presentation**).
 
 ---
 
@@ -267,7 +267,7 @@ status: pending
 
 **Questions before the go — decide, don't ask.** Sort every open question before presenting the plan. A **non-critical** question (the conversation, task file, specs, `logs/owner-answers.jsonl`, memory, wiki or code answers it, or a safe default exists) is decided by you and written into the plan as `decided: X (source: Y)`; the owner can overrule it at the go. Only a **critical** question — only the owner can decide it, or a wrong guess is costly or hard to undo, or the answers lead to very different work — is asked, one at a time (use the `ask-one-by-one` skill), before the go. After the go no routine question is asked. A question the Learning Ledger or the owner-answers log already answers is not asked again.
 
-**`## Manifest` (mandatory section of the plan).** List every gated action the run expects, so one "go" can approve them all: `git push` of a named branch, named downloads, ports, a spend cap, deletes or overwrites by exact path, and spec updates (yes/no, naming the spec file). Write `none` if there are none. The one "go"/"go auto" approves the plan AND the manifest (same pattern as `mcp_preauthorized`). An action inside the manifest never pauses; one outside it is an `[owner-gate]` (see **Gate Tier**). A plan with no `## Manifest` section (for example a task-breakdown plan) is treated as an empty manifest: every Priority-1 or owner-gate-category action in it is outside the manifest.
+**`## Manifest` (mandatory section of the plan).** List every gated action the run expects, so one "go" can approve them all: `git push` of a named branch, named downloads, ports, a spend cap, deletes or overwrites by exact path (overwrite as defined in **Gate Tier**: an existing file that is not a declared output and not created by this task), every other Priority-1 action by exact command or path, and spec updates (yes/no, naming the spec file). Ask the spec question once at plan time (recommended default: update the spec first), then list the result as a manifest line. Write `none` if there are none. The one "go"/"go auto" approves the plan AND the manifest (same pattern as `mcp_preauthorized`). An action inside the manifest never pauses; one outside it is an `[owner-gate]` (see **Gate Tier**). A plan with no `## Manifest` section (for example a task-breakdown plan) is treated as an empty manifest: every Priority-1 or owner-gate-category action in it is outside the manifest.
 
 Present the plan with the decided lines, the manifest and any critical questions:
 ```
@@ -321,9 +321,9 @@ ls .orchestrate/../orchestrate-history/*-"{ID}"-*.md 2>/dev/null   # or: grep -l
 - **Hit:** this ID is already done — a concurrent session, or (rarer) this same session's own prior work, already completed and archived it. Do **not** run (or continue) the phase loop for it. Skip straight to the Completion sequence's reconcile behavior: confirm the registry row reflects `complete` (flip it if it still shows `running`), confirm a MANIFEST line exists for the archive (do not create a duplicate), then move on to the next task.
 - **Why this catches more than a once-at-claim check:** `Self-refresh at start of each turn` above already re-enters this section once per phase/turn, so this guard naturally re-fires at every phase boundary for a multi-phase task, not just once before Phase 1 — a concurrent session's completion landing mid-task is caught at the next phase boundary rather than only at this session's own Completion step.
 
-**Ready phases** = all `depends_on` entries are `✓ complete` AND status is `pending`.
+**Ready phases** = all `depends_on` entries are `✓ complete` AND status is `pending` AND no `parked_at:`.
 
-**Pre-run manifest check (before dispatching or running every ready phase).** Read the phase's declared scope. If it contains a Priority-1 action (see **Gate Tier**) or an owner-gate-category action (delete or overwrite, push/publish/share, money, privacy, a spec update the owner wants to decide) that is not in the approved `## Manifest`, PARK the phase without running it: `parked_at:`, `needs: owner approval of <action>`, `why:`, `to_clear: owner adds the action to the manifest` (the `approve` answer at the one park gate, `⏸ retry · skip · replan · abort · instruct`, adds it and the phase is then retried). Independent phases keep running. A `moderate` phase, or a matrix-`heavy` phase with no Priority-1 action, is not parked: run it and write the `⚠ audit note` in Step C. An action in the manifest runs, but a live `kubectl`/`helm` mutation stays under the project CLAUDE.md review-script rule even when the manifest lists it. A conditional manifest item keeps its condition: it runs only when its condition holds.
+**Pre-run manifest check (before dispatching or running every ready phase).** Read the phase's declared scope. If it contains a Priority-1 action (see **Gate Tier**) or an owner-gate-category action (delete or overwrite as defined in **Gate Tier**, push/publish/share, money, privacy, a spec update the owner wants to decide; the spec question is the plan-time manifest line, see **Plan Presentation**) that is not in the approved `## Manifest`, PARK the phase without running it: `parked_at:`, `needs: owner approval of <action>`, `why:`, `to_clear: owner adds the action to the manifest` (the `approve` answer at the one park gate, `⏸ retry · skip · replan · abort · instruct · approve`, adds it and the phase is then retried). Independent phases keep running. A `moderate` phase, or a matrix-`heavy` phase with no Priority-1 action, is not parked: run it and write the `⚠ audit note` in Step C. An action in the manifest runs, but a live `kubectl`/`helm` mutation stays under the project CLAUDE.md review-script rule even when the manifest lists it. A conditional manifest item keeps its condition: it runs only when its condition holds.
 The Auto-Resolution Check (below) applies to failures, not to a park caused by a missing manifest approval: a cross-project write outside the manifest is parked for approval even though the classifier would say "attempt it".
 
 ### Inline phase execution
@@ -334,7 +334,7 @@ The Auto-Resolution Check (below) applies to failures, not to a park caused by a
 
 **human_resolution:** Before running (or retrying) a phase, check the phase block in the task file for a `human_resolution:` line. If present, prepend this to your context for the phase:
 > "Human resolved this block with: `<text>`. Proceed using this answer."
-After the phase completes `✓ complete`, strip the `human_resolution:` line from the task file (rewrite the phase block without that line). The owner's answer is also recorded as a `decision` entry in the Learning Ledger (see **Learning Ledger & Replan**) when the answer is given, so it outlives the strip.
+After the phase completes `✓ complete`, strip the `human_resolution:` line from the task file (rewrite the phase block without that line). The owner's answer is also recorded as a `decision` entry in the Learning Ledger (see **Learning Ledger & Replan**, with its evidence pointer) when the answer is given, so it outlives the strip.
 
 **Ledger read (every phase start):** read the entries of `.orchestrate/logs/{ID}-learned.md` whose `affects:` names this phase, plus every `scope: project` entry (see **Learning Ledger & Replan**).
 
@@ -405,7 +405,8 @@ For narrow execution phases (≤2 files, clear spec), use standard tier (Haiku o
 4. Acceptance criteria: "This phase is complete when: 1. … 2. … 3. …"
 5. Required output: `## PHASE OUTPUT` block with files_changed / summary / confidence / blockers / acceptance_criteria_met / test_evidence
 6. If skill embedded: paste SKILL.md body directly — do NOT invoke Skill tool from within agent
-7. Instruction: also write a top-level `files_changed: <paths>` line into the task file itself (not only inside the per-phase `## PHASE OUTPUT` block's `files_changed` field or prose) — Completion's §6b-direct and §6d both grep the task file for `^files_changed:` to classify the change; a top-level line lets them do that without re-deriving it from every phase log
+7. The manifest path (the approved `## Manifest` in the task file); an action outside it goes in `blockers`, not executed
+8. Instruction: also write a top-level `files_changed: <paths>` line into the task file itself (not only inside the per-phase `## PHASE OUTPUT` block's `files_changed` field or prose) — Completion's §6b-direct and §6d both grep the task file for `^files_changed:` to classify the change; a top-level line lets them do that without re-deriving it from every phase log
 
 **Parallel phases:** launch as multiple Agent calls in one message (max 6). Wait for all before assessing.
 
@@ -495,18 +496,20 @@ L<n> | phase <k> | fact|decision|constraint|failure | <claim> | evidence: <path:
 
 - **Write** at Step C, for ✅ and ⚠️ alike (a ❌ writes its `failure` entry too). Every entry needs an `evidence:` pointer; an agent's self-report alone is not evidence, so an entry without a pointer is not written.
 - **Read** at each phase start: only entries whose `affects:` names that phase, plus every `scope: project` entry. Agent prompts get the PATH of the ledger, never pasted text.
-- **Owner answers** are recorded as `decision` entries (this generalises the per-phase `human_resolution:`). A question the ledger or the owner-answers log (`logs/owner-answers.jsonl`) already answers is not asked again in the task.
+- **Owner answers** are recorded as `decision` entries (this generalises the per-phase `human_resolution:`). The evidence is the task-file `decided:` line or `owner-answers.jsonl:<line>`. `phase 0` entries are allowed when the ledger is created at the go. A non-critical question after the go is decided by you and recorded as a `decision` entry. A question the ledger or the owner-answers log (`logs/owner-answers.jsonl`) already answers is not asked again in the task.
 
 **Replan checkpoint** (a step of Step C ✅, after the critic passes and the ledger entries are written). Look only at the pending phases that the new entries `affect`, and for each choose: keep, edit, insert or drop. The change is free inside the **ENVELOPE**: the Goal, the Rules and Out of Scope, the approved `## Manifest`, and the final phase's acceptance criteria ("the final phase" here means the Test & Verify phase; Completion is the one after it). Rules:
 - Each change is one line under `## Plan changes` in the task file: what changed, why, and the ledger id.
 - **Never lower or remove an acceptance criterion.** Adding or tightening one is allowed.
 - **Never drop Test & Verify or Completion.** A dropped phase's acceptance criteria must move to a remaining phase; otherwise the drop is an owner gate.
-- **At most 3 replans per task** (a checkpoint that changes the plan counts as one; keep `replans: <n>` in the task file, starting at 0). Each replan beyond the 3rd is an owner gate.
-- A change that would leave the envelope — touch the Goal or Out of Scope, add an action outside the manifest, or lower an acceptance criterion — is not made; it is an `[owner-gate]`.
-- Inserting or dropping a phase renumbers the later phases, their `depends_on` and their `affects:` entries.
-- A replan that touches 3 or more phases gets a read-only `plan-verifier` pass over the changed pending phases before they run: pass it a unit ID and the task-file and ledger paths (see `plan-verifier.md`), never pasted text. A REVISE result means revise the replan once with the findings; a second REVISE is an owner gate.
+- **At most 3 replans per task** (a checkpoint that changes the plan counts as one; keep `replans: <n>` in the task file, starting at 0). Each replan beyond the 3rd is an owner gate (see **Owner gate** below).
+- A change that would leave the envelope — touch the Goal or Out of Scope, add an action outside the manifest, or lower an acceptance criterion — is not made; it is an owner gate (see **Owner gate** below).
+- Inserting or dropping a phase renumbers the later phases and their `depends_on` in the task file only. The ledger is append-only and is not edited: append ONE `decision` ledger line that maps old to new phase numbers; readers translate `affects:` through it and `## Plan changes`. `total_phases` is +1 per insert and -1 per drop.
+- A replan that touches 3 or more phases gets a read-only `plan-verifier` pass over the changed pending phases before they run: pass it a unit ID and the task-file and ledger paths (see `plan-verifier.md`), never pasted text. A REVISE result means revise the replan once with the findings; a second REVISE is an owner gate (see **Owner gate** below).
 
-**Fix-phase rule.** A fix phase starts only after the retry ladder is exhausted for the failing phase (a `✗` first follows the PARTIAL/⚠️ retries). A failed verification (a `✗` in a Test & Verify phase or in Job Verification) inserts a fix phase, with the failing criterion as its acceptance criterion: before Test & Verify when the `✗` is in a normal phase, or before Completion when the `✗` is in Test & Verify itself. After inserting, reset the failed verify phase to `pending` and run it again. Inserting renumbers the later phases, their `depends_on` and `affects:` entries, and Completion, which stays last and numbered `total_phases + 1` (the Completion grep `^### Phase [0-9]*: Completion` still finds it). Log each fix phase as a `## Plan changes` line; fix phases are outside the 3-replan count. At most 2 fix phases per task (`fix_phases: <n>`, starting at 0); after that, the owner gate. This replaces the old "Verification found gaps" gate. If a fix phase is inserted after Completion has started, Completion stays last and its checkboxes stay unchecked until the re-run passes.
+**Owner gate (meaning).** Where this skill says "owner gate" (replan cap, envelope exit, second REVISE, fix-phase cap, Rabbit Hole): park the affected pending phases with `needs: owner decision on <x>`, run the independent phases, and ask once when nothing else can run.
+
+**Fix-phase rule.** A fix phase starts only after the retry ladder is exhausted for the failing phase. A ❌ counts as exhausted at once; the ladder applies only to ⚠️. A failed verification (a `✗` in a Test & Verify phase or in Job Verification) inserts a fix phase, with the failing criterion as its acceptance criterion. Insert it immediately BEFORE Test & Verify in both cases (a `✗` in a normal phase, or a `✗` in Test & Verify), add it to Test & Verify's `depends_on`, and reset the failed verify phase to `pending` and run it again. `total_phases` is +1 per insert (-1 per drop). Test & Verify stays the last phase before Completion. Completion renumbers and stays last at `total_phases + 1` (the Completion grep `^### Phase [0-9]*: Completion` still finds it). Renumbering follows the replan rule above (task file only, one `decision` ledger line). Log each fix phase as a `## Plan changes` line; fix phases are outside the 3-replan count. At most 2 fix phases per task (`fix_phases: <n>`, starting at 0); after that, the owner gate. This replaces the old "Verification found gaps" gate. If a fix phase is inserted after Completion has started, Completion stays last and its checkboxes stay unchecked until the re-run passes.
 
 ---
 
@@ -547,7 +550,7 @@ Simple/instructional: high/medium confidence → ✅, low → ⚠️.
   - Inline phases: after 2 retries, escalate to agent/Haiku on retry 3, go to Rabbit Hole Prevention on retry 4.
 
 - **❌** → write `✗ failed` and append a `failure` ledger entry. **Before** parking the phase, you MUST run the **Auto-Resolution Check & Human-Only Block Classifier** above. Only a block that passes the classifier (a concrete external dependency) may be parked — a locally-executable action (cross-project file write, reversible config write, a runnable script) is NOT a valid block: attempt it instead and retry. The retry ladder is unchanged.
-  - **Park, don't halt.** A genuine block is PARKED: write `parked_at: <ISO>`, `needs:`, `why:` and `to_clear:` into the phase block. Every phase that does not depend (directly or transitively) on the parked phase keeps running, in both modes; the parked phase and its dependents wait. Ask the owner ONCE, when no ready phase remains that is not parked or blocked behind a parked one: set the registry row to `needs_human` and gate with `⏸ retry · skip · replan · abort · instruct`, listing every parked phase with its `needs:`. This is the only prompt, also for a phase parked by the pre-run manifest check: for that case "approve" is answered by the owner adding the action to the manifest, and the phase is then retried. When the owner resolves it, clear the park markers and continue.
+  - **Park, don't halt.** A genuine block is PARKED: write `parked_at: <ISO>`, `needs:`, `why:` and `to_clear:` into the phase block. Every phase that does not depend (directly or transitively) on the parked phase keeps running, in both modes; the parked phase and its dependents wait. Ask the owner ONCE, when no ready phase remains that is not parked or blocked behind a parked one: set the registry row to `needs_human` and gate with `⏸ retry · skip · replan · abort · instruct · approve`, listing every parked phase with its `needs:`. This is the only prompt, also for a phase parked by the pre-run manifest check: `approve` means the owner adds the action to the manifest (the new go that **On "go"** requires for a manifest addition), and the phase is then retried. When the owner resolves it, clear the park markers and continue.
   - A failed verification (a `✗` in a Test & Verify phase or in Job Verification) is not a park: it follows the fix-phase rule in **Learning Ledger & Replan**.
 
 **Auto-Insert Completion Reminder:** When updating `current_phase` in the ✅ checkpoint (Step C), check whether the task file has a `### Phase <n>: Completion` section. If it does not, Completion is next and has not been inserted yet. **Append immediately** to the task file, numbered one above the highest existing phase (`<n>` below):
@@ -621,13 +624,14 @@ ran, it's a no-op; it only matters for the unplanned-exit case.
 ```
 LOOP:
   1. Read task file — find ready phases
-  2. None remain → Completion → exit loop
+  2. None remain and none parked → Completion → exit loop
+     None ready but some parked → step 7 (ask the owner once)
   3. Launch ready phases: inline (direct) or agent (Agent tool), parallel if multiple
   4. Run Steps A/B/C for each (ledger write and replan checkpoint included)
   5. All ✅ → goto LOOP immediately
   6. ⚠️ → Step C ⚠️ branch, goto LOOP
   7. ❌ → checkpoint all ✅ in batch, PARK the blocked phase (Step C ❌ branch), goto LOOP with the independent phases;
-     gate the human only when no ready phase remains that is not parked
+     gate the human only when no ready phase remains that is not parked (this is also where step 2's parked branch lands)
 ```
 
 Never stop between steps 5 and 1 in auto mode — **except** the out-of-manifest exception below.
@@ -768,7 +772,7 @@ fi
 echo "=== done ===" >> "$VERIFY_LOG"
 ```
 
-Classify verify result: **✓ passed** · **⚠ warnings** · **✗ failed**. Include result in Job Verification block. If `✗ failed` and failure is caused-by-change: apply the fix-phase rule (see **Learning Ledger & Replan**) before archiving — insert a fix phase (at most 2 per task); the owner gate applies only after the cap. If Completion already started, the fix phase goes before it, Completion stays last with its checkboxes unchecked, and the failed verify phase is re-run before Completion continues.
+Classify verify result: **✓ passed** · **⚠ warnings** · **✗ failed**. Include result in Job Verification block. If `✗ failed` and failure is caused-by-change: apply the fix-phase rule (see **Learning Ledger & Replan**) before archiving — insert a fix phase before Test & Verify (at most 2 per task); the owner gate applies only after the cap. If Completion already started, Completion stays last with its checkboxes unchecked, and the failed verify phase is re-run before Completion continues.
 
 **5. Job Verification:**
 ```
@@ -783,7 +787,7 @@ Confidence:     high | medium | low
 ──────────────────────────────────────────────────
 ```
 
-If low confidence or any ✗ AC: do not gate on the spot. Apply the fix-phase rule from **Learning Ledger & Replan** — insert a fix phase for the failing criterion (at most 2 per task) and run it; only when the cap is spent, gate with `⚠ Verification found gaps`. Completion itself stays mandatory: when a fix phase is inserted here, Completion stays last, its checkboxes stay unchecked until the re-run of the verify phase passes, and steps 4 and 5 are run again.
+If any ✗ AC: do not gate on the spot. Apply the fix-phase rule from **Learning Ledger & Replan** — insert a fix phase for the failing criterion (at most 2 per task) and run it; only when the cap is spent, gate with `⚠ Verification found gaps`. Low confidence alone (no ✗) goes to the Goal Self-Assessment, not a fix phase. Completion itself stays mandatory: when a fix phase is inserted here, Completion stays last, its checkboxes stay unchecked until the re-run of the verify phase passes, and steps 4 and 5 are run again.
 
 **6. Goal Self-Assessment:**
 
@@ -941,7 +945,7 @@ After 4 retries (3 for Sonnet-tier, 2 for premium-tier):
 Revised plan:
 [re-planned phases from N onward]
 ```
-Adopt the revised plan through the replan checkpoint (**Learning Ledger & Replan**) when it stays inside the envelope — record it under `## Plan changes` and continue. Only a revision that leaves the envelope, or a replan beyond the 3rd, ends with `⏸ "go" to adopt · "abort" · describe changes`.
+Adopt the revised plan through the replan checkpoint (**Learning Ledger & Replan**) when it stays inside the envelope — record it under `## Plan changes` and continue. Only a revision that leaves the envelope, or a replan beyond the 3rd, is an owner gate (see **Owner gate** in Learning Ledger & Replan): the phase is parked and, when nothing else can run, you ask with `⏸ "go" to adopt · "abort" · describe changes`.
 
 Distinguish **compression-loss** (context compressed 3+ times → suggest splitting phase) vs **execution-stuck** (same error repeating → suggest replan or manual intervention).
 

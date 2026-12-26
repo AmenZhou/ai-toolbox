@@ -18,7 +18,7 @@ A new skill {skill_name}, written from {brief} with {reference} as its reference
 - Never edit the reference material: report findings only.
 - Install, add the CLAUDE.md pointer line, commit, push and merge are separate yes/no answers in human-review. Act on each only if it got a yes.
 - Optional step field `manifest:` = the gated actions the step may take, by exact name (pushed branch, download, port, spend cap, deleted or overwritten path, spec file updated); omit it when there are none.
-- Every gated action a step may take is listed in that step's `manifest:`; the plan's `## Manifest` collects them and the one "go" approves it; an action outside it asks the owner. A conditional manifest item keeps its condition; the manifest records that the go covers it.
+- Every gated action a step may take is listed in that step's `manifest:`; the plan's `## Manifest` collects them and the one "go" approves it; outside the manifest the phase is parked and the owner is asked once, when nothing else can run. A conditional manifest item keeps its condition; the manifest records that the go covers it.
 - Never commit on main. Stage files by name. No compound shell commands.
 - Out of scope: the full ai-toolbox sync.sh (it rewrites global files and refreshes every installed skill, replacing this skill's installed folder in full); changing any other skill.
 
@@ -56,8 +56,8 @@ until: no comments
 max_rounds: 4
 
 ### install [agent]
-do: Act only if human-review said yes to installing. If the target folder @@HOME@@/.claude/skills/{skill_name} already exists, set the step to stopped and ask before overwriting; after a yes, move the old folder to @@HOME@@/apps/ai-console/tmp/skill-backups/{skill_name}-<UTC date> (outside the skills folder, so it is not loaded as a second skill). Install with @@HOME@@/apps/ai-toolbox/fill.sh <skill folder> @@HOME@@/.claude/skills/{skill_name}: it copies the folder without __pycache__ and old SKILL-v*.md files, with every file filled in. Do not run the full ai-toolbox sync.sh. Run the self-test from the installed copy. Add the CLAUDE.md pointer line only if human-review said yes, and back CLAUDE.md up first.
-manifest: overwrite @@HOME@@/.claude/skills/{skill_name} (only if it exists and human-review said yes to installing), overwrite @@HOME@@/.claude/CLAUDE.md (only if human-review said yes to the pointer line)
+do: Act only if human-review said yes to installing. If the target folder @@HOME@@/.claude/skills/{skill_name} already exists, set the step to stopped and ask before overwriting, unless the action is in the manifest; after a yes (or when the manifest covers it), move the old folder to @@HOME@@/apps/ai-console/tmp/skill-backups/{skill_name}-<UTC date> (outside the skills folder, so it is not loaded as a second skill). Install with @@HOME@@/apps/ai-toolbox/fill.sh <skill folder> @@HOME@@/.claude/skills/{skill_name}: it copies the folder without __pycache__ and old SKILL-v*.md files, with every file filled in. Do not run the full ai-toolbox sync.sh. Run the self-test from the installed copy. Add the CLAUDE.md pointer line only if human-review said yes, and back CLAUDE.md up first.
+manifest: overwrite @@HOME@@/.claude/skills/{skill_name} (only if it exists and human-review said yes to installing), mv @@HOME@@/.claude/skills/{skill_name} to @@HOME@@/apps/ai-console/tmp/skill-backups/{skill_name}-<UTC date> (only if it exists and human-review said yes to installing), overwrite @@HOME@@/.claude/CLAUDE.md (only if human-review said yes to the pointer line)
 outputs: @@HOME@@/.claude/skills/{skill_name}/, and @@HOME@@/apps/ai-console/tmp/skill-backups/{skill_name}-<UTC date>/ when an old folder was moved
 done when: The self-test passes from the installed copy, or human-review said not to install.
 

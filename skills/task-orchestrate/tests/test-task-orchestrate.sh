@@ -255,7 +255,7 @@ skill_has 'park the phase, ask once when nothing else can run' "R1fix park-only:
 skill_lacks 'pause in \*\*both\*\* modes' "R1fix park-only: old 'pause in both modes' gone"
 skill_lacks 'pauses even in auto mode' "R1fix park-only: old 'pauses even in auto mode' gone"
 skill_lacks 'feeds-approval-gate\) and not in the manifest' "R1fix park-only: old heavy-or-feeds-approval prompt gone"
-skill_has '"approve" is answered by the owner adding the action to the manifest' "R1fix park-only: approve = owner adds the action to the manifest"
+skill_has '`approve` means the owner adds the action to the manifest' "R1fix park-only: approve = owner adds the action to the manifest"
 guide_lacks 'Proceeding requires approval' "R1fix park-only: GUIDE has no second pause prompt"
 guide_lacks 'Retries automatically, then pauses' "R1fix GUIDE: old retry-then-pause row gone"
 guide_lacks 'Tend watchdog \|' "R1fix GUIDE: removed Tend watchdog row gone"
@@ -277,9 +277,9 @@ skill_has "dropped phase's acceptance criteria must move to a remaining phase" "
 skill_has 'means the Test & Verify phase' "R13fix replan: final phase = Test & Verify"
 # 14 fix-phase
 skill_has 'only after the retry ladder is exhausted' "R14fix fix-phase: starts after the retry ladder"
-skill_has 'before Completion when the `✗` is in Test & Verify' "R14fix fix-phase: insertion point for a Test & Verify failure"
+skill_has 'Insert it immediately BEFORE Test & Verify in both cases' "R14fix fix-phase: inserted before Test & Verify in both cases"
 skill_has 'reset the failed verify phase to `pending` and run it again' "R14fix fix-phase: failed verify phase reset and re-run"
-skill_has 'renumbers the later phases, their `depends_on` and `affects:` entries' "R14fix fix-phase: renumbering rule"
+skill_has 'renumbers the later phases and their `depends_on` in the task file only' "R14fix fix-phase: renumbering rule (task file only)"
 skill_has 'outside the 3-replan count' "R14fix fix-phase: logged, outside the replan count"
 skill_has 'Completion stays last and its checkboxes stay unchecked' "R14fix fix-phase: Completion stays last with unchecked boxes"
 # 5 counters and plan-verifier
@@ -302,6 +302,61 @@ for t in deck feature skill; do
     fail "R19fix template $t: conditional manifest item keeps its condition"
   fi
 done
+
+# Review round 2 fixes (task 20261226-015654)
+TPL_DIR="$(dirname "$SKILL_SRC")/../../workflows/templates"
+WF_SRC="$(dirname "$SKILL_SRC")/../task-workflow/SKILL.md"
+README_SRC="$(dirname "$SKILL_SRC")/README.md"
+file_has() {
+  if grep -qE "$2" "$1" 2>/dev/null; then ok "$3"; else fail "$3"; fi
+}
+skill_has 'None remain and none parked → Completion' "R2r2 auto loop: Completion only when none remain and none parked"
+skill_has 'None ready but some parked → step 7' "R2r2 auto loop: none ready but some parked goes to the ask-once step"
+skill_has 'The ledger is append-only and is not edited' "R2r2 renumber: the ledger is not edited"
+skill_has 'ONE `decision` ledger line that maps old to new phase numbers' "R2r2 renumber: one decision line maps old to new numbers"
+skill_has 'add it to Test & Verify.s `depends_on`' "R2r2 fix-phase: added to Test & Verify depends_on"
+skill_has '`total_phases` is \+1 per insert and -1 per drop' "R2r2 replan: total_phases +1 per insert, -1 per drop"
+skill_has 'Test & Verify stays the last phase before Completion' "R2r2 fix-phase: Test & Verify stays last before Completion"
+skill_has 'continue without a new go: the go was already given' "R2r2 resume: manifest_approved resumes without a new go"
+skill_has 'costs one resume, never a question' "R2r2 resume: Session Budget yield costs one resume"
+file_has "$GUIDE_SRC" 'continues without a new go' "R2r2 resume: GUIDE says the same"
+skill_has '\*\*Overwrite\*\* means replacing or deleting an existing file that is not a declared output of the phase and was not created by this task' "R2r2 overwrite is defined"
+skill_has 'the \*\*project root\*\* is the directory whose `.orchestrate/` holds the task file' "R2r2 project root is defined"
+skill_has 'covered by the go and is not parked; any other outside write needs a manifest line' "R2r2 declared-output writes are covered by the go"
+skill_has 'abort · instruct · approve' "R2r2 park prompt offers approve"
+skill_has 'AND no `parked_at:`' "R2r2 ready rule excludes parked phases"
+skill_has '\*\*Owner gate \(meaning\)\.\*\*' "R2r2 owner gate meaning is stated once"
+skill_has 'park the affected pending phases with `needs: owner decision on <x>`' "R2r2 owner gate meaning: park, run independent, ask once"
+skill_has 'owner gate \(see \*\*Owner gate\*\* in Learning Ledger' "R2r2 Rabbit Hole refers to the owner gate meaning"
+skill_has 'The manifest path \(the approved `## Manifest`' "R2r2 agent prompt carries the manifest path"
+skill_has 'an action outside it goes in `blockers`, not executed' "R2r2 agent prompt: outside action goes in blockers"
+skill_has '`phase 0` entries are allowed when the ledger is created at the go' "R2r2 ledger: phase 0 entries allowed at the go"
+skill_has 'A non-critical question after the go is decided by you and recorded as a `decision` entry' "R2r2 ledger: post-go non-critical question is a decision entry"
+skill_has 'owner-answers\.jsonl:<line>' "R2r2 ledger: owner answer evidence pointer named"
+skill_has 'A ❌ counts as exhausted at once; the ladder applies only to ⚠️' "R2r2 fix-phase: a failure counts as retry-exhausted at once"
+skill_has 'Low confidence alone \(no ✗\) goes to the Goal Self-Assessment, not a fix phase' "R2r2 job verification: low confidence alone is not a fix phase"
+skill_has 'every other Priority-1 action by exact command or path' "R2r2 manifest lists every Priority-1 action by command or path"
+skill_has 'Ask the spec question once at plan time \(recommended default: update the spec first\)' "R2r2 manifest: spec question asked once at plan time"
+skill_has '`heavy` marks a Priority-1 match' "R2r2 gate tier: heavy marks a Priority-1 match"
+skill_has 'Priority 2 only adds the moderate audit note' "R2r2 gate tier: Priority 2 only adds the audit note"
+OOM='outside the manifest the phase is parked and the owner is asked once, when nothing else can run'
+for f in "$GUIDE_SRC" "$README_SRC" "$WF_SRC" "$TPL_DIR/deck.md" "$TPL_DIR/feature.md" "$TPL_DIR/skill.md"; do
+  file_has "$f" "$OOM" "R2r2 out-of-manifest sentence in $(basename "$(dirname "$f")")/$(basename "$f")"
+done
+file_has "$TPL_DIR/feature.md" 'unless the action is in the manifest' "R2r2 feature: ask-before-overwrite has the manifest exception"
+file_has "$TPL_DIR/feature.md" '^manifest: create the worktree' "R2r2 feature: worktree step has a manifest line"
+file_has "$TPL_DIR/skill.md" 'unless the action is in the manifest; after a yes' "R2r2 skill: ask-before-overwrite has the manifest exception"
+file_has "$TPL_DIR/skill.md" 'manifest: .*mv @@HOME@@/.claude/skills/' "R2r2 skill: install manifest lists the mv to the backup path"
+file_has "$WF_SRC" 'Optional: gated actions this step may take|manifest: <optional' "R2r2 R11 task-workflow has the manifest: step field"
+file_has "$WF_SRC" '`## Manifest`, after `## Out of Scope`' "R2r2 R11 task-workflow maps step manifests to ## Manifest"
+for t in deck feature skill; do
+  file_has "$TPL_DIR/$t.md" 'Optional step field `manifest:`' "R2r2 R11 template $t has the manifest: field"
+  file_has "$TPL_DIR/$t.md" "the plan's \`## Manifest\` collects them" "R2r2 R11 template $t maps manifest lines to ## Manifest"
+done
+file_has "$TPL_DIR/deck.md" '^version: 7$' "R2r2 R11 deck template is version 7"
+file_has "$TPL_DIR/feature.md" '^version: 5$' "R2r2 R11 feature template is version 5"
+file_has "$TPL_DIR/skill.md" '^version: 4$' "R2r2 R11 skill template is version 4"
+skill_has '\*\*Write\*\* at Step C, for ✅ and ⚠️ alike' "R2r2 ledger: written at Step C for pass and partial alike"
 
 # ── 5. Installed skill sync ───────────────────────────────────────────────────
 echo ""

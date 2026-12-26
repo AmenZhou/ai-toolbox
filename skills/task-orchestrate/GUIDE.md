@@ -48,7 +48,7 @@ The orchestrator:
 4. Presents the plan with its `decided:` lines, a `## Manifest` of gated actions, and only the critical questions
 5. Waits for your `go` or `go auto` (one go approves the plan and the manifest)
 
-**`go`** — gated mode: runs the plan; an action outside the manifest, or a blocked phase with nothing else to run, asks you.
+**`go`** — gated mode: runs the plan; outside the manifest the phase is parked and the owner is asked once, when nothing else can run.
 **`go auto`** — auto mode: runs all phases end-to-end; a blocked phase is parked while independent phases continue, and you are asked once when nothing else can run.
 
 ### What happens after you walk away (auto mode)
@@ -89,7 +89,7 @@ Use auto mode for well-scoped work you trust to run end-to-end. Walk away; the h
 > go auto
 ```
 
-The orchestrator runs all phases, handles critic assessments inline, and only stops to notify you if a phase hard-fails. You come back to either `TASK COMPLETE` or a specific failure waiting for your decision.
+The orchestrator runs all phases and handles critic assessments inline; outside the manifest the phase is parked and the owner is asked once, when nothing else can run. You come back to either `TASK COMPLETE` or a specific failure waiting for your decision.
 
 ---
 
@@ -146,7 +146,7 @@ Both get picked up by the same tend cycle.
 /task-orchestrate resume
 ```
 
-Lists all active tasks across `.orchestrate/tasks/`. Pick one by ID to continue. If it was in auto mode, it resumes immediately. If gated, it shows you the current phase and waits for `go`.
+Lists all active tasks across `.orchestrate/tasks/`. Pick one by ID to continue. If the task has `manifest_approved:` set (gated or auto), it continues without a new go: the go was already given, so the Session Budget yield costs one resume, never a question. A task still `pending` is re-presented and waits for `go`.
 
 ---
 
