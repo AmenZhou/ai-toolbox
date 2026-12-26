@@ -48,8 +48,10 @@ The orchestrator:
 4. Presents the plan with its `decided:` lines, a `## Manifest` of gated actions, and only the critical questions
 5. Waits for your `go` or `go auto` (one go approves the plan and the manifest)
 
-**`go`** — gated mode: runs the plan; outside the manifest the phase is parked and the owner is asked once, when nothing else can run.
-**`go auto`** — auto mode: runs all phases end-to-end; a blocked phase is parked while independent phases continue, and you are asked once when nothing else can run.
+**`go`** — gated mode: runs the plan; outside the manifest the phase is parked and the owner is asked once, when nothing else can run: the review at the end.
+**`go auto`** — auto mode: runs all phases end-to-end; a blocked phase is parked while independent phases continue, and you are asked once, at the end, after Completion has run for the finished work.
+
+Both modes ask nothing in the middle except the go, the Permission Check and the critical questions before the go (the Session Budget yield is a `resume`, not a question). What would have asked is decided conservatively by the orchestrator and listed under `## Review at end`; an action that needs you (delete, push, money, privacy, a `[human]` step, an MCP phase you did not pre-approve) is parked, never self-approved. At the end you get one **Needs your review** list and one question.
 
 ### What happens after you walk away (auto mode)
 
@@ -76,7 +78,7 @@ Use gated mode when you want the explicit `go` and the manifest to be the checkp
 > go
 ```
 
-Phases then run without a per-phase pause. A phase whose action is outside the manifest is parked before it runs, and you are asked once, when nothing else can run, with `⏸ retry · skip · replan · abort · instruct · approve` (answer "approve" by adding the action to the manifest; the phase is then retried). Nothing runs without your explicit `go`.
+Phases then run without a per-phase pause. A phase whose action is outside the manifest is parked before it runs, and you are asked once, in the review at the end (after Completion for the finished work), with `⏸ retry · skip · replan · abort · instruct · approve` (answer "approve" by adding the action to the manifest; the phase is then retried). Nothing runs without your explicit `go`.
 
 ---
 
@@ -89,7 +91,7 @@ Use auto mode for well-scoped work you trust to run end-to-end. Walk away; the h
 > go auto
 ```
 
-The orchestrator runs all phases and handles critic assessments inline; outside the manifest the phase is parked and the owner is asked once, when nothing else can run. You come back to either `TASK COMPLETE` or a specific failure waiting for your decision.
+The orchestrator runs all phases and handles critic assessments inline; outside the manifest the phase is parked and the owner is asked once, when nothing else can run. You come back to either `TASK COMPLETE` or a "Needs your review" list (parked items and the decisions made for you) with one question.
 
 ---
 
@@ -173,10 +175,10 @@ Every new task's planning phase reads Shared Context first. The orchestrator inc
 | | Gated (`go`) | Auto (`go auto`) |
 |--|--------------|------------------|
 | After each ✅ phase | Continues immediately | Continues immediately |
-| Action outside the manifest | Phase is parked before it runs; asked once when nothing else can run | Same |
-| On ⚠️ gap | Retries up the ladder, then goes to Rabbit Hole Prevention (replan inside the envelope, owner gate outside it) | Same |
-| On ❌ failure | Parks the phase, runs independent phases, asks once when nothing else can run | Same |
-| MCP phases | Pause for approval unless pre-approved | Pre-approved with `go auto, approve MCP: <list>` |
+| Action outside the manifest | Phase is parked before it runs, never self-approved; reviewed once at the end | Same |
+| On ⚠️ gap | Retries up the ladder, then goes to Rabbit Hole Prevention (replan inside the envelope; outside it the conservative choice is taken and listed for the end review) | Same |
+| On ❌ failure | Parks the phase, runs independent phases, reviewed once at the end | Same |
+| MCP phases | Parked unless pre-approved by a manifest line | Pre-approved with `go auto, approve MCP: <list>` or a manifest line; otherwise parked |
 
 **Rule of thumb:** use `go auto` for tasks where you've done similar work before and trust the plan. Use `go` for new territory, risky changes, or anything touching production.
 
@@ -204,10 +206,10 @@ Both land `mode: auto` (no human `go` needed) and are drained like any other inb
 
 ## When the Orchestrator Stops Itself (needs_human)
 
-The orchestrator parks a phase (in both modes) only when the block is a classifier-confirmed external one; any other failure follows the retry ladder first. It keeps running every phase that does not depend on the parked one, and gates you once when nothing else can run, when:
+The orchestrator parks a phase (in both modes) only when the block is a classifier-confirmed external one; any other failure follows the retry ladder first. It keeps running every phase that does not depend on the parked one, and asks you once, in the review at the end after Completion has run for the finished work (the task is `needs_human` and not archived until you answer), when:
 - A phase hard-fails after retries and the block is a concrete external dependency
 - A blocker is caused by this task's own changes (not pre-existing)
-- The rabbit-hole limit is hit (4 retries on the same phase): the orchestrator replans inside the envelope on its own; you are asked only when the revised plan leaves the envelope (Goal, Rules, Out of Scope, manifest, final acceptance criteria) or would be beyond the 3rd replan
+- The rabbit-hole limit is hit (4 retries on the same phase): the orchestrator replans inside the envelope on its own; when the revised plan leaves the envelope (Goal, Rules, Out of Scope, manifest, final acceptance criteria) or would be beyond the 3rd replan it is not adopted, the phase is parked and the choice is listed for the end review
 
 You'll see: `⏸ retry · skip · replan · abort · instruct · approve`
 
