@@ -392,7 +392,7 @@ file_has "$TPL_DIR/feature.md" 'Do not delete, move or overwrite a file unless t
 file_has "$(dirname "$SKILL_SRC")/../task-workflow/SKILL.md" 'it is not accuracy-only: handle it as an ordinary comment' "R4 task-workflow: accuracy-only with no source is an ordinary comment"
 skill_has 'A conditional manifest item keeps its condition: it runs only when its condition holds' "R3r3 pre-run check: conditional manifest item keeps its condition"
 skill_has 'action in the owner-gate categories of \*\*Gate Tier\*\*' "R3r3 pre-run check points to the Gate Tier categories"
-skill_has 'A `\[human\]` phase is not manifest-checked: it is parked by its own definition' "R3r3 pre-run check: human phase is not manifest-checked, it is parked"
+skill_has 'A template `human` step \(a phase marked `owner gate`\) is not manifest-checked: it is parked by its own definition' "R3r3 pre-run check: human phase is not manifest-checked, it is parked"
 skill_has 'the classifier.s C6 does not apply to it' "R3r3 agent prompt: out-of-manifest blocker is parked, C6 does not apply"
 skill_lacks 'the only routine stop besides the Session Budget yield and MCP gates' "R3r3 old 'only routine stop' wording gone (R12)"
 skill_has 'the one routine pause this skill does not eliminate' "R3r3 Session Budget: one routine pause"
@@ -441,7 +441,7 @@ skill_lacks 'Mid-flow: pause before each MCP phase' "R12: old MCP mid-flow pause
 skill_lacks 'an MCP phase pauses for approval unless pre-authorized' "R12: old gated-mode MCP pause gone"
 skill_has 'is parked in either mode and is NEVER self-approved' "R12: out-of-manifest Priority-1 or owner-gate action is never self-approved"
 skill_has '\*\*Park, never self-approve\.\*\*' "R12: owner-gate-category actions are parked, never self-approved"
-skill_has 'a template `\[human\]` step; an MCP phase' "R12: a template [human] step is parked the same way"
+skill_has 'a template `human` step \(a phase marked `owner gate`\); an MCP phase' "R12: a template human step (owner gate phase) is parked the same way"
 skill_has 'Independent phases keep running, dependents wait, the run goes on to the end' "R12: independent phases run, dependents wait, run goes on"
 skill_has '\*\*The end review\.\*\* When no ready phase remains, Completion runs for the finished work' "R12: end review after Completion for the finished work"
 skill_has 'The digest gains a \*\*Needs your review\*\* list' "R12: the digest gains a Needs your review list"
@@ -463,6 +463,26 @@ skill_lacks 'Ask the owner ONCE, when no ready phase remains' "R12: old Step C a
 skill_lacks 'do not proceed to Completion until they are cleared' "R12: old Completion wait for parked phases gone"
 skill_lacks 'gate the human only when no ready phase remains' "R12: old Auto loop gate gone"
 skill_lacks 'ask the owner once \(Step C' "R12: old Gated loop ask-once gone"
+
+# Verifier advisories (task 20261226-015654)
+skill_has 'Parallel batch mixed results.*a ❌ that is not a classifier-confirmed external block goes up the retry ladder and then Rabbit Hole Prevention; only a classifier-confirmed block is parked' "ADV H-1: parallel batch parks only a classifier-confirmed block"
+skill_lacks 'on any ❌, park that phase' "ADV H-1: old parallel batch park-any-failure wording gone"
+guide_has() {
+  if grep -qE "$1" "$GUIDE_SRC" 2>/dev/null; then ok "$2"; else fail "$2"; fi
+}
+guide_has 'On ❌ failure \| Retries up the ladder, then Rabbit Hole Prevention; only a classifier-confirmed external block parks' "ADV H-2: GUIDE table row, only a confirmed block parks"
+guide_lacks 'On ❌ failure \| Parks the phase' "ADV H-2: GUIDE old parks-the-phase row gone"
+guide_lacks 'A blocker is caused by this task' "ADV H-2: GUIDE no own-changes park reason"
+skill_has 'A failed verification \(a `✗` in Test & Verify or Job Verification\) does not follow this ladder; it follows the fix-phase rule' "ADV H-3: the warning branch names the failed-verification exception"
+skill_has 'A fix phase inherits the declared outputs and manifest coverage of the phases its failing criterion needs; an inserted phase may declare outputs only under the project root and not over an existing file, otherwise it is parked' "ADV H-4: a fix phase inherits outputs, an inserted phase stays under the root"
+skill_has 'the question is still asked once, BEFORE archiving; the registry stays `needs_human` until the answer' "ADV H-5: the end review question comes before the archive"
+skill_has 'the affected phase is re-run before archiving' "ADV H-5: a changed decision re-runs the phase before archiving"
+skill_lacks 'the task is `complete` and archived as usual' "ADV H-5: old archive-first wording gone"
+skill_has 'a template `human` step, a phase marked `owner gate`' "ADV H-6: the mid-run rule names the template human step"
+skill_has 'A template `human` step \(a phase marked `owner gate`\) is not manifest-checked' "ADV H-6: the manifest check names the template human step"
+skill_lacks 'A `\[human\]` phase is not manifest-checked' "ADV H-6: old [human] phase wording gone"
+file_has "$WF_SRC" 'its `review:` question is asked in the end review, not mid-run' "ADV H-6: task-workflow human step is parked, question asked in the end review"
+guide_has 'still `pending` or `awaiting_go` is re-presented and waits for `go`' "ADV H-7: GUIDE resume row re-presents an awaiting_go plan"
 skill_lacks 'use the Step C park prompt' "R12: old verification-gap park prompt gone"
 skill_has 'whose end review is still unanswered re-presents that review' "R12: resume re-presents an unanswered end review"
 # R9 guards still present after R12

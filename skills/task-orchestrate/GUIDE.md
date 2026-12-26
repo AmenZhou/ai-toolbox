@@ -148,7 +148,7 @@ Both get picked up by the same tend cycle.
 /task-orchestrate resume
 ```
 
-Lists all active tasks across `.orchestrate/tasks/`. Pick one by ID to continue. If the task has `manifest_approved:` set (gated or auto), it continues without a new go: the go was already given, so the Session Budget yield costs one resume, never a question. A task still `pending` is re-presented and waits for `go`.
+Lists all active tasks across `.orchestrate/tasks/`. Pick one by ID to continue. If the task has `manifest_approved:` set (gated or auto), it continues without a new go: the go was already given, so the Session Budget yield costs one resume, never a question. A task still `pending` or `awaiting_go` is re-presented and waits for `go`.
 
 ---
 
@@ -177,7 +177,7 @@ Every new task's planning phase reads Shared Context first. The orchestrator inc
 | After each ✅ phase | Continues immediately | Continues immediately |
 | Action outside the manifest | Phase is parked before it runs, never self-approved; reviewed once at the end | Same |
 | On ⚠️ gap | Retries up the ladder, then goes to Rabbit Hole Prevention (replan inside the envelope; outside it the conservative choice is taken and listed for the end review) | Same |
-| On ❌ failure | Parks the phase, runs independent phases, reviewed once at the end | Same |
+| On ❌ failure | Retries up the ladder, then Rabbit Hole Prevention; only a classifier-confirmed external block parks the phase (independent phases keep running, reviewed once at the end) | Same |
 | MCP phases | Parked unless pre-approved by a manifest line | Pre-approved with `go auto, approve MCP: <list>` or a manifest line; otherwise parked |
 
 **Rule of thumb:** use `go auto` for tasks where you've done similar work before and trust the plan. Use `go` for new territory, risky changes, or anything touching production.
@@ -208,7 +208,6 @@ Both land `mode: auto` (no human `go` needed) and are drained like any other inb
 
 The orchestrator parks a phase (in both modes) only when the block is a classifier-confirmed external one; any other failure follows the retry ladder first. It keeps running every phase that does not depend on the parked one, and asks you once, in the review at the end after Completion has run for the finished work (the task is `needs_human` and not archived until you answer), when:
 - A phase hard-fails after retries and the block is a concrete external dependency
-- A blocker is caused by this task's own changes (not pre-existing)
 - The rabbit-hole limit is hit (4 retries on the same phase): the orchestrator replans inside the envelope on its own; when the revised plan leaves the envelope (Goal, Rules, Out of Scope, manifest, final acceptance criteria) or would be beyond the 3rd replan it is not adopted, the phase is parked and the choice is listed for the end review
 
 You'll see: `⏸ retry · skip · replan · abort · instruct · approve`

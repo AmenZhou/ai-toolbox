@@ -82,7 +82,7 @@ executor from the file count, because one file can be a whole deck. **Descriptio
   - Any other leftover at the round limit: fix what you can, log it, and stop the phase ❌. Use `needs:` owner decision, `why:` review round limit reached, `to_clear:` "one more round" or "accept as is". A comment that disputes a meaning or claim is never accuracy-only: it always goes to `needs:`.
 
 **`human` step** becomes `### Phase N: <ID> — <title> [inline · owner gate]`, with these acceptance criteria:
-- The owner was shown <reads, absolute paths> and asked: <review>. The question is asked with `AskUserQuestion` and you start the question with `[owner-gate]`, so the gate hook lets it through. Their answer is recorded word for word, with the date, under `## Owner Gate` → `### <id>`.
+- The owner was shown <reads, absolute paths> and asked: <review>. The phase is parked, and its `review:` question is asked in the end review, not mid-run, with `AskUserQuestion`; you start the question with `[owner-gate]`, so the gate hook lets it through. Their answer is recorded word for word, with the date, under `## Owner Gate` → `### <id>`.
 - Every owner comment is fixed and logged there. The owner saw the result again and said an explicit yes. "go", "resume" or "continue" is not a yes.
 
 **Always add these two phases last.** They are copied from task-breakdown's format:
