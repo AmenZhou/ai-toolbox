@@ -119,7 +119,7 @@ On "grant"/"grant global": merge missing entries into settings, confirm `✓ Per
 - None found → ask "What task would you like to orchestrate?"
 - One or more found → list `[ID] <task> — phase X/Y (<status>)`. Files with `mode: pending` older than 7 days are abandoned — list separately, offer to delete.
 - **Always wait for user to pick an ID** — never auto-load.
-- On resume: restore `mode`. If `pending`, re-present plan. If `auto`, continue immediately.
+- On resume: restore `mode`. If `pending`, re-present plan. If `auto`, continue immediately. Read the tail of `.orchestrate/logs/{ID}-learned.md` (the Learning Ledger) and the `## Plan changes` section before choosing the next phase, so nothing learned in the earlier session is lost; also re-check each `parked` phase's `to_clear:` (see Step C ❌ branch).
 - `awaiting_critic` on resume: check `captured_output`. If present: skip pre-critic write, go directly to inline assessment. If absent: reset to `pending`, increment retries, re-invoke.
 
 **`resume` must be the full input.** Any other input is a new task.
@@ -171,13 +171,13 @@ Precedence: reasoning > execution > simple > instructional.
 
 - `depends_on`: phase numbers that must complete first
 - `acceptance_criteria`: 2–3 done-statements for execution/reasoning phases
-- `gate_tier`: `light` | `moderate` | `heavy` — computed per the **Gate Tier** section below; determines whether this phase's Step C ✅ checkpoint pauses for approval under gated/auto mode
+- `gate_tier`: `light` | `moderate` | `heavy` — computed per the **Gate Tier** section below; determines whether this phase's Step C ✅ checkpoint pauses (only `heavy`, and only when its action is not in the plan's `## Manifest`)
 
 ---
 
 ## Gate Tier
 
-Every execution/reasoning phase gets a `gate_tier` — `light`, `moderate`, or `heavy` — computed once at Phase Classification Step 3. It governs whether Step C's ✅ checkpoint (below) pauses for approval. Evaluate in this priority order; **first match wins**:
+Every execution/reasoning phase gets a `gate_tier` — `light`, `moderate`, or `heavy` — computed once at Phase Classification Step 3. It governs whether Step C's ✅ checkpoint (below) pauses for approval; the plan's `## Manifest` (see **Plan Presentation**) decides whether a `heavy` action still needs that approval. Evaluate in this priority order; **first match wins**:
 
 **Priority 1 — Destructive-override (always `heavy`, no exceptions).** If any action in this phase's declared scope includes:
 - `git push` (any form)
@@ -189,7 +189,7 @@ Every execution/reasoning phase gets a `gate_tier` — `light`, `moderate`, or `
 - credential/secret rotation
 - a file write outside the project root
 
-→ `gate_tier: heavy`. This is the same permission set the **Permission Check** section above already tracks (`Bash(mv:*)`, `Bash(rm:*)`, `Bash(git push:*)`) — Permission Check governs whether the action is *allowed at all*; this list governs whether an otherwise-permitted action still pauses for a human look. Don't maintain the list twice — this is the canonical copy.
+→ `gate_tier: heavy`. This is the same permission set the **Permission Check** section above already tracks (`Bash(mv:*)`, `Bash(rm:*)`, `Bash(git push:*)`) — Permission Check governs whether the action is *allowed at all*; this list governs whether an otherwise-permitted action still pauses for a human look, and the Manifest decides whether that look is already given (an action named in the approved `## Manifest` does not pause; one outside it does). Don't maintain the list twice — this is the canonical copy.
 
 **Priority 2 — Feeds an approval gate (at least `moderate`, never downgraded).** A phase "feeds an approval gate" when any of:
 - (a) it is a Plan/Challenge-type phase — its output is inherently approval-input (e.g. a `[/skill-name]` phase that produces a plan a later "go" gate consumes)
@@ -215,10 +215,11 @@ If Priority 4's matrix would land on `light`, bump to `moderate`. If the matrix 
 | gate_tier | gated mode | auto mode |
 |---|---|---|
 | light | proceed immediately, no pause | proceed immediately, no pause |
-| moderate | pause: `⏸ Ready for Phase N+1...` | proceed, append `⚠ audit note` to the phase log |
-| heavy | pause: `⏸ Proceeding requires approval...` | pause — same as gated |
+| moderate | proceed, append `⚠ audit note` to the phase log (behaves as `light`) | proceed, append `⚠ audit note` to the phase log |
+| heavy, action in the `## Manifest` | proceed, no pause | proceed, no pause |
+| heavy, action NOT in the `## Manifest` | pause: `⏸ Proceeding requires approval...` | pause — same as gated |
 
-`heavy` is the only case where auto mode still stops — see the Auto Mode Loop's heavy-tier exception below.
+`heavy` outside the manifest is the only case where either mode still stops — see the Auto Mode Loop's heavy-tier exception below. An action outside the manifest is an `[owner-gate]`: the phase is parked with `needs: owner approval of <action>` (see Step C ❌ branch), independent phases keep running, and the owner is asked once when nothing else can run. The owner-gate categories (go, delete or overwrite, push/publish/share, money, privacy, a template `[human]` step, a decision the owner said they want to make) always gate when not in the manifest.
 
 ---
 
@@ -250,7 +251,7 @@ Phase N: `Test & Verify` [inline · execution] → `verify.log`   ← execution 
 Phase N+1: `Completion` [inline · ceremony] → (see template below)   ← MANDATORY POST-EXECUTION
 ```
 
-`[gate_tier:...]` is optional in the phase line — surface it when it's `moderate` or `heavy` (worth flagging to the human up front); omit for `light` phases to keep the plan readable.
+`[gate_tier:...]` is optional in the phase line — surface it when it's `moderate` or `heavy` (worth flagging to the human up front); omit for `light` phases to keep the plan readable. Every `heavy` action must also appear in `## Manifest` below, or it will pause the run.
 
 **Completion phase template (always Phase N+1):**
 ```markdown
@@ -262,19 +263,25 @@ status: pending
 - [ ] Improvement Suggestions filed (or "none: reason")
 ```
 
-Surface pre-execution questions:
+**Questions before the go — decide, don't ask.** Sort every open question before presenting the plan. A **non-critical** question (the conversation, task file, specs, `logs/owner-answers.jsonl`, memory, wiki or code answers it, or a safe default exists) is decided by you and written into the plan as `decided: X (source: Y)`; the owner can overrule it at the go. Only a **critical** question — only the owner can decide it, or a wrong guess is costly or hard to undo, or the answers lead to very different work — is asked, one at a time (use the `ask-one-by-one` skill), before the go. After the go no routine question is asked. A question the Learning Ledger or the owner-answers log already answers is not asked again.
+
+**`## Manifest` (mandatory section of the plan).** List every gated action the run expects, so one "go" can approve them all: `git push` of a named branch, named downloads, ports, a spend cap, deletes or overwrites by exact path, and spec updates (yes/no, naming the spec file). Write `none` if there are none. The one "go"/"go auto" approves the plan AND the manifest (same pattern as `mcp_preauthorized`). An action inside the manifest never pauses; one outside it is an `[owner-gate]` (see **Gate Tier**).
+
+Present the plan with the decided lines, the manifest and any critical questions:
 ```
-❓ Before we start:
-1. <biggest risk or ambiguity>
-2. <scope or assumption>
-3. <dependency or side-effect>
+▶ Decided (overrule by saying so): <decided: X (source: Y) lines — omit if none>
+
+📋 Manifest (approved by "go"): <the ## Manifest items, or "none">
+
+❓ Critical questions (only the owner can decide):   ← omit if none; ask one at a time
+1. <question>
 
 ⚠ MCP services involved: <list>   ← omit if none
 
 Answer inline, then: "go" (gated) · "go auto" (ungated) · describe changes · "abort"
 ```
 
-If no questions and no MCP: `▶ Plan looks clear — type "go" or "go auto" to proceed.`
+If there are no critical questions and no MCP: `▶ Plan looks clear — type "go" or "go auto" to proceed.`
 
 Write task file to `.orchestrate/tasks/{ID}.md`. Register row in `project.md` with `status: awaiting_go`.
 
@@ -287,6 +294,8 @@ Update task file `mode` immediately:
 - `"go auto"` → `mode: auto`
 - `"go auto, approve MCP: <list>"` → `mode: auto`, `mcp_preauthorized: [<list>]`
 - Free-form → treat as plan revision, re-present.
+
+An explicit "go" or "go auto" is still required before any execution — and it approves the plan AND its `## Manifest`. Nothing else ("resume", "continue", silence) is a go. Record the manifest as approved in the task file (`manifest_approved: <date>`); an edit to the manifest after the go (including a replan that would add an action) needs a new go for the added item. Create the task's empty Learning Ledger (`.orchestrate/logs/{ID}-learned.md`, see **Learning Ledger & Replan**) together with the task-file stub.
 
 **Cross-task `depends_on:` gate:** if the task file declares a `depends_on:` on another task's registry ID, read that row from `project.md` directly before proceeding — if it isn't `complete`, do **not** update this row to `running`; report back which task (`<dep_id>`, its status) is blocking and stop. Otherwise proceed.
 
@@ -318,7 +327,9 @@ ls .orchestrate/../orchestrate-history/*-"{ID}"-*.md 2>/dev/null   # or: grep -l
 
 **human_resolution:** Before running (or retrying) a phase, check the phase block in the task file for a `human_resolution:` line. If present, prepend this to your context for the phase:
 > "Human resolved this block with: `<text>`. Proceed using this answer."
-After the phase completes `✓ complete`, strip the `human_resolution:` line from the task file (rewrite the phase block without that line).
+After the phase completes `✓ complete`, strip the `human_resolution:` line from the task file (rewrite the phase block without that line). The owner's answer is also recorded as a `decision` entry in the Learning Ledger (see **Learning Ledger & Replan**) when the answer is given, so it outlives the strip.
+
+**Ledger read (every phase start):** read the entries of `.orchestrate/logs/{ID}-learned.md` whose `affects:` names this phase, plus every `scope: project` entry (see **Learning Ledger & Replan**).
 
 Run the phase directly with your own tools. When done, produce:
 
@@ -381,7 +392,7 @@ Agent({ description: "Implement phase N", prompt: "...", subagent_type: "executo
 For narrow execution phases (≤2 files, clear spec), use standard tier (Haiku or unspecified). The model parameter takes precedence over any `@claude/*/SKILL.md` frontmatter, so always specify explicitly when a phase tier differs from the skill's default.
 
 **Agent prompt must include:**
-1. **Prior phase result paths**, never pasted text — `.orchestrate/logs/{ID}-phase{k}.log` for each `depends_on` entry. The dispatched agent reads these itself, on its own fresh budget, only if it actually needs a dependency's detail. This keeps prompt size O(1) regardless of how many phases already ran — a phase 40 dependency chain means a fixed list of paths, not 39 phases of pasted summaries.
+1. **Prior phase result paths**, never pasted text — `.orchestrate/logs/{ID}-phase{k}.log` for each `depends_on` entry, plus the Learning Ledger path `.orchestrate/logs/{ID}-learned.md` (the agent reads only the entries whose `affects:` names its phase and the `scope: project` ones; never paste ledger text into the prompt). The dispatched agent reads these itself, on its own fresh budget, only if it actually needs a dependency's detail. This keeps prompt size O(1) regardless of how many phases already ran — a phase 40 dependency chain means a fixed list of paths, not 39 phases of pasted summaries.
 2. Absolute working directory
 3. `## Shared Context` from project.md (paste verbatim — gives agent project-level knowledge)
 4. Acceptance criteria: "This phase is complete when: 1. … 2. … 3. …"
@@ -436,7 +447,7 @@ When a task's **Goal**, **Acceptance Criteria**, or registry **summary** names a
 
 ## Auto-Resolution Check & Human-Only Block Classifier
 
-Writing `status: needs_human` without first attempting self-resolution is a **protocol violation** — a human's attention is the most expensive resource in a manual, synchronous model, more so than in the old async one. Before setting `status: needs_human` (Step C's ❌ branch below), you MUST:
+Writing `status: needs_human` without first attempting self-resolution is a **protocol violation** — a human's attention is the most expensive resource in a manual, synchronous model, more so than in the old async one. Before parking a phase as blocked or setting `status: needs_human` (Step C's ❌ branch below), you MUST:
 
 **1. Check for trivial self-resolution first.** Any of these mean the block is NOT genuinely human-only — attempt the action instead of parking:
 - **C1** a creatable missing directory under the project root
@@ -457,9 +468,34 @@ Writing `status: needs_human` without first attempting self-resolution is a **pr
 
 **4. Retry a prior tool-level rejection once before trusting it.** A genuine Write/Shell "Rejected" event on a cross-project or local path was real for *that* session, but the rejection can be session-scoped rather than a durable restriction — before re-deriving `needs`/`why`/`to_clear` from a task parked for this reason, retry the exact same call once; it may have silently cleared.
 
-**5. Park, don't silently keep re-asking.** Once the classifier confirms a genuine human-only block, write `bypassed_at: <ISO>` + `bypass_reason: <one line>` into the task file and leave the registry row at `needs_human` — this is a durable marker so a later session (yours or a human's) sees at a glance that this was already evaluated, rather than re-litigating the same block from scratch. Clear it (a human editing the task file with the resolution) once the block is actually resolved.
+**5. Park, don't silently keep re-asking.** Once the classifier confirms a genuine human-only block, write `bypassed_at: <ISO>` + `bypass_reason: <one line>` into the task file — this is a durable marker so a later session (yours or a human's) sees at a glance that this was already evaluated, rather than re-litigating the same block from scratch. The blocked phase itself is PARKED (`parked_at:`, `needs:`, `why:`, `to_clear:` in its phase block); the registry row moves to `needs_human` only when no other phase can run (see the Step C ❌ branch). Clear the markers (a human editing the task file with the resolution) once the block is actually resolved.
 
 **INV/IMPL/VERIFY chain — re-verifying after later human action.** For work that must touch a shared external system (a git push, a live cluster mutation) under a gating convention, splitting it into three tasks — `*-INV` (read-only, writes an exact-commands plan), `*-IMPL` (gated, stages the plan's commands into a script, never runs it), `*-VERIFY` (depends on IMPL, independently checks live state) — still applies in the manual model. `*-VERIFY`'s dependency only tracks IMPL reaching `complete` (script *staged*), not the human actually *running* it later, so VERIFY can correctly report "not yet done" and complete normally before the human runs the staged script. When you later learn the script *has* run: manually re-perform VERIFY's own checks and append a dated `## Re-verification — <ISO>` section to its result doc — don't edit or delete the original "not yet done" section, and don't create a new task for this; append below it so both verdicts stay on record.
+
+---
+
+## Learning Ledger & Replan
+
+A task keeps learning until the end: what a phase finds is written down once, read by the phases it affects, and used to edit the pending part of the plan inside a fixed envelope. Step C below calls this section after the critic passes.
+
+**Learning Ledger.** One append-only file per task, `.orchestrate/logs/{ID}-learned.md`, one line per entry, never edited or deleted:
+
+```
+L<n> | phase <k> | fact|decision|constraint|failure | <claim> | evidence: <path:line or command output file> | affects: <phase numbers> | scope: task|project
+```
+
+- **Write** at Step C, for ✅ and ⚠️ alike (a ❌ writes its `failure` entry too). Every entry needs an `evidence:` pointer; an agent's self-report alone is not evidence, so an entry without a pointer is not written.
+- **Read** at each phase start: only entries whose `affects:` names that phase, plus every `scope: project` entry. Agent prompts get the PATH of the ledger, never pasted text.
+- **Owner answers** are recorded as `decision` entries (this generalises the per-phase `human_resolution:`). A question the ledger or the owner-answers log (`logs/owner-answers.jsonl`) already answers is not asked again in the task.
+
+**Replan checkpoint** (a step of Step C ✅, after the critic passes and the ledger entries are written). Look only at the pending phases that the new entries `affect`, and for each choose: keep, edit, insert or drop. The change is free inside the **ENVELOPE**: the Goal, the Rules and Out of Scope, the approved `## Manifest`, and the final phase's acceptance criteria. Rules:
+- Each change is one line under `## Plan changes` in the task file: what changed, why, and the ledger id.
+- **Never lower or remove an acceptance criterion.** Adding or tightening one is allowed.
+- **At most 3 replans per task** (a checkpoint that changes the plan counts as one; keep `replans: <n>` in the task file). The 4th replan is an owner gate.
+- A change that would leave the envelope — touch the Goal or Out of Scope, add an action outside the manifest, or lower an acceptance criterion — is not made; it is an `[owner-gate]`.
+- A replan that touches 3 or more phases gets a read-only `plan-verifier` pass over the changed pending phases before they run.
+
+**Fix-phase rule.** A failed verification (a `✗` in a Test & Verify phase or in Job Verification) inserts a fix phase before the final phase, with the failing criterion as its acceptance criterion. At most 2 fix phases per task (`fix_phases: <n>`); after that, the owner gate. This replaces the old "Verification found gaps" gate.
 
 ---
 
@@ -489,19 +525,20 @@ Simple/instructional: high/medium confidence → ✅, low → ⚠️.
 
 **Step C — Act:**
 
-- **✅** → write checkpoint (`✓ complete`, copy summary). Reset retries to 0. Apply the mode × gate_tier matrix (see **Gate Tier** section above) to decide whether to pause:
+- **✅** → write checkpoint (`✓ complete`, copy summary). Reset retries to 0. Then, in order: (1) **append ledger entries** for what this phase learned; (2) **replan checkpoint** (both in **Learning Ledger & Replan**, below). Then apply the mode × gate_tier matrix (see **Gate Tier** section above) to decide whether to pause:
   - `gate_tier: light` → proceed immediately in both modes: `✓ Phase N — <summary>`, no pause, no audit note.
-  - `gate_tier: moderate` AND mode `gated` → pause: `⏸ Ready for Phase N+1 — "go" · changes · "skip" · "abort"`
-  - `gate_tier: moderate` AND mode `auto` → proceed immediately (`✓ Phase N — <summary>`), but append `⚠ audit note: Phase N (moderate) auto-proceeded` to the phase log.
-  - `gate_tier: heavy` → pause in **both** modes: `⏸ Proceeding requires approval — Phase N is heavy (destructive-override or feeds-approval-gate) — "go" · changes · "skip" · "abort"`. This is the sole exception to auto mode's "never stop" invariant (see Auto Mode Loop below).
+  - `gate_tier: moderate` → proceed immediately in both modes (`✓ Phase N — <summary>`), and append `⚠ audit note: Phase N (moderate) auto-proceeded` to the phase log. No pause in gated mode.
+  - `gate_tier: heavy` AND the action is in the approved `## Manifest` → proceed immediately in both modes, no pause.
+  - `gate_tier: heavy` AND the action is NOT in the manifest → pause in **both** modes: `⏸ Proceeding requires approval — Phase N is heavy (destructive-override or feeds-approval-gate) and not in the manifest — "go" · changes · "skip" · "abort"`. This is the sole exception to auto mode's "never stop" invariant (see Auto Mode Loop below); like any other owner gate it parks only the phase that needs it when independent phases can still run.
   Update project.md: `current_phase += 1`.
 
-- **⚠️** → increment retries. `🔍 Gap: <what's missing>`. Re-invoke with gap appended.
+- **⚠️** → append ledger entries (a `failure` or `constraint` entry for the gap, with evidence), increment retries. `🔍 Gap: <what's missing>`. Re-invoke with gap appended.
   - Retry schedule (agent phases): retry 1 → original tier; retry 2 → upgrade (Haiku→Sonnet, Sonnet→premium); retry 3 → halt (Sonnet-tier) or retry 4 → halt (Haiku-tier). Premium: retry 1 → premium; retry 2 → halt.
   - Inline phases: after 2 retries, escalate to agent/Haiku on retry 3, halt on retry 4.
 
-- **❌** → write `✗ failed`. **Before** updating project.md to `status: needs_human`, you MUST run the **Auto-Resolution Check & Human-Only Block Classifier** above. Only set `status: needs_human` if the block passes the classifier (a concrete external dependency) — a locally-executable action (cross-project file write, reversible config write, a runnable script) is NOT a valid block: attempt it instead and retry.
-  - Gate: `⏸ retry · skip · replan · abort · instruct`
+- **❌** → write `✗ failed` and append a `failure` ledger entry. **Before** parking the phase, you MUST run the **Auto-Resolution Check & Human-Only Block Classifier** above. Only a block that passes the classifier (a concrete external dependency) may be parked — a locally-executable action (cross-project file write, reversible config write, a runnable script) is NOT a valid block: attempt it instead and retry. The retry ladder is unchanged.
+  - **Park, don't halt.** A genuine block is PARKED: write `parked_at: <ISO>`, `needs:`, `why:` and `to_clear:` into the phase block. Every phase that does not depend (directly or transitively) on the parked phase keeps running, in both modes; the parked phase and its dependents wait. Ask the owner ONCE, when no ready phase remains that is not parked or blocked behind a parked one: set the registry row to `needs_human` and gate with `⏸ retry · skip · replan · abort · instruct`, listing every parked phase with its `needs:`. When the owner resolves it, clear the park markers and continue.
+  - A failed verification (a `✗` in a Test & Verify phase or in Job Verification) is not a park: it follows the fix-phase rule in **Learning Ledger & Replan**.
 
 **Auto-Insert Completion Reminder:** When updating `current_phase` in the ✅ checkpoint (Step C), check whether the task file has a `### Phase <n>: Completion` section. If it does not, Completion is next and has not been inserted yet. **Append immediately** to the task file, numbered one above the highest existing phase (`<n>` below):
 
@@ -553,7 +590,13 @@ written by Step C, above) is the entire checkpoint — nothing new to persist th
 it's current, print `⏸ Checkpointed at Phase <last ✓ complete> of <total_phases>. Session
 budget reached — run "resume" to continue.`, and end the turn. The next `resume`
 invocation (State File & Resume, above) picks up from the task file's phase statuses with
-a small, bounded prompt — never a replay of this session's transcript.
+a small, bounded prompt — never a replay of this session's transcript. Resume also reads
+the tail of the Learning Ledger (`{ID}-learned.md`) and `## Plan changes`, so a yield loses
+no learning.
+
+**The limit, stated plainly:** the Session Budget yield stays — a context limit cannot be
+removed from inside a session. It is the one pause this skill does not eliminate; it costs
+the owner a single "resume", never a question, and loses nothing.
 
 **Stop hook (belt-and-suspenders):** a project-level `Stop` hook
 (`.claude/settings.json` → `hooks.Stop`, script `.orchestrate/bin/checkpoint-on-stop.sh`)
@@ -570,17 +613,18 @@ LOOP:
   1. Read task file — find ready phases
   2. None remain → Completion → exit loop
   3. Launch ready phases: inline (direct) or agent (Agent tool), parallel if multiple
-  4. Run Steps A/B/C for each
+  4. Run Steps A/B/C for each (ledger write and replan checkpoint included)
   5. All ✅ → goto LOOP immediately
   6. ⚠️ → Step C ⚠️ branch, goto LOOP
-  7. ❌ → checkpoint all ✅ in batch, halt and gate the human
+  7. ❌ → checkpoint all ✅ in batch, PARK the blocked phase (Step C ❌ branch), goto LOOP with the independent phases;
+     gate the human only when no ready phase remains that is not parked
 ```
 
 Never stop between steps 5 and 1 in auto mode — **except** the heavy-tier gate_tier exception below.
 
-**Heavy-tier exception:** a phase whose Step C ✅ checkpoint resolves `gate_tier: heavy` (see **Gate Tier** section above) pauses even in auto mode — the only case where "never stop between steps 5 and 1" does not hold. Everything else (`light`, `moderate`) follows the loop unchanged in auto mode.
+**Heavy-tier exception:** a phase whose Step C ✅ checkpoint resolves `gate_tier: heavy` AND whose action is NOT in the approved `## Manifest` (see **Gate Tier** section above) pauses even in auto mode — the only case where "never stop between steps 5 and 1" does not hold. A heavy action inside the manifest, and everything else (`light`, `moderate`), follows the loop unchanged in auto mode.
 
-**Parallel batch mixed results:** checkpoint ✅ immediately; re-invoke ⚠️; on any ❌, halt and gate.
+**Parallel batch mixed results:** checkpoint ✅ immediately; re-invoke ⚠️; on any ❌, park that phase and keep the independent ones running.
 
 ## Gated Mode Loop
 
@@ -589,13 +633,14 @@ When a gated task runs (via "go" or "go auto" approval):
 ```
 GATED:
   1. Mark registry `running`, start Execution Loop
-  2. Run phases sequentially until all ✓ complete OR any ❌ blocked
-  3. **When no ready phase remains:** MUST transition to Completion
+  2. Run phases sequentially until all ✓ complete OR every remaining phase is parked or behind a parked one
+     (a ❌ block parks that phase; independent phases keep running; the one go already approved the plan and its manifest)
+  3. **When no ready phase remains:** if any phase is parked, ask the owner once (Step C ❌ branch); otherwise MUST transition to Completion
   4. Run Completion (§6b-direct, §6d, context update, improvements)
   5. Archive and mark registry `complete`
 ```
 
-**Critical difference from auto mode:** gated tasks NEVER skip Completion. If a phase blocks with `❌ needs_human`, halt there — do not proceed to Completion until human approval. But once approved and phases reach completion, Completion is not optional.
+**Critical difference from auto mode:** gated tasks NEVER skip Completion, and the loop above is the same as auto mode's except that gated mode keeps the explicit "go" (not "go auto") as the approval. If parked phases remain when nothing else can run, the owner is asked once; do not proceed to Completion until they are cleared or the owner skips them. But once phases reach completion, Completion is not optional.
 
 ---
 
@@ -680,7 +725,7 @@ On each phase checkpoint (Step C ✅), also set registry `last_activity` to `$(d
 > ' "$PROJ" > "$PROJ.tmp" && mv "$PROJ.tmp" "$PROJ"
 > ```
 
-**3. Update Shared Context** — see section below.
+**3. Update Shared Context** — see section below. Start from the Learning Ledger: promote every `scope: project` entry (`.orchestrate/logs/{ID}-learned.md`) to Shared Context, to the §6d wiki write, or to the improvement backlog (step 7), instead of rebuilding them from the phase logs.
 
 **4. Auto-Verification Run:**
 
@@ -713,7 +758,7 @@ fi
 echo "=== done ===" >> "$VERIFY_LOG"
 ```
 
-Classify verify result: **✓ passed** · **⚠ warnings** · **✗ failed**. Include result in Job Verification block. If `✗ failed` and failure is caused-by-change: gate before archiving.
+Classify verify result: **✓ passed** · **⚠ warnings** · **✗ failed**. Include result in Job Verification block. If `✗ failed` and failure is caused-by-change: apply the fix-phase rule (see **Learning Ledger & Replan**) before archiving — insert a fix phase (at most 2 per task); the owner gate applies only after the cap.
 
 **5. Job Verification:**
 ```
@@ -728,7 +773,7 @@ Confidence:     high | medium | low
 ──────────────────────────────────────────────────
 ```
 
-If low confidence or any ✗ AC: gate with `⚠ Verification found gaps`.
+If low confidence or any ✗ AC: do not gate on the spot. Apply the fix-phase rule from **Learning Ledger & Replan** — insert a fix phase for the failing criterion (at most 2 per task) and run it; only when the cap is spent, gate with `⚠ Verification found gaps`. Completion itself stays mandatory.
 
 **6. Goal Self-Assessment:**
 
@@ -841,12 +886,13 @@ Acceptance: <how to verify the change landed — e.g. "sync.sh run, installed SK
 
 **Doc-coupled tests — update assertions alongside intentional documented-behavior edits.** `skills/task-orchestrate/tests/test-task-orchestrate.sh` contains `skill_has` assertions that grep for **literal SKILL.md prose**. These are doc-conformance guards, not behavioral regressions: when you deliberately reword documented behavior, the matching `skill_has` pattern will FAIL until you update it to the new wording. Treat such a failure as "the doc-conformance test caught my edit," not a bug — re-point the assertion at the new text in the same change.
 
-**Output:**
+**Output — ONE digest at the end** (not a stream of questions or interim reports):
 ```
 TASK COMPLETE — <task>
 ✓ Phase 1 [inline · simple] — <summary>
 ✓ Phase 2 [agent/Sonnet] — <summary>
 Outputs: <list>
+Digest: decided <n> (<the decided: lines>) · plan changes <n> (<the ## Plan changes lines>) · parked <n> (<phase, needs, how cleared>) · promoted learnings <n> (<ledger ids → Shared Context | wiki | backlog>)
 ```
 
 ---
@@ -884,8 +930,8 @@ After 4 retries (3 for Sonnet-tier, 2 for premium-tier):
 ⚠️ Phase N appears stuck (<diagnosis>).
 Revised plan:
 [re-planned phases from N onward]
-⏸ "go" to adopt · "abort" · describe changes
 ```
+Adopt the revised plan through the replan checkpoint (**Learning Ledger & Replan**) when it stays inside the envelope — record it under `## Plan changes` and continue. Only a revision that leaves the envelope, or the 4th replan, ends with `⏸ "go" to adopt · "abort" · describe changes`.
 
 Distinguish **compression-loss** (context compressed 3+ times → suggest splitting phase) vs **execution-stuck** (same error repeating → suggest replan or manual intervention).
 

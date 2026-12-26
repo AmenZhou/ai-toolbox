@@ -45,11 +45,11 @@ The orchestrator:
 1. Reads `## Shared Context` from `project.md` (if it exists) — uses prior decisions to inform the plan
 2. Pulls a bounded `/wiki-context-pack` slice (~1500 tokens, cached in the task file's `## Wiki Context` section) unless the task is itself a wiki-maintenance job, degrading gracefully if the pack is unavailable
 3. Classifies complexity and breaks the task into 2–6 phases
-4. Presents the plan and asks clarifying questions
-5. Waits for your `go` or `go auto`
+4. Presents the plan with its `decided:` lines, a `## Manifest` of gated actions, and only the critical questions
+5. Waits for your `go` or `go auto` (one go approves the plan and the manifest)
 
-**`go`** — gated mode: pauses after each phase for your review before continuing.
-**`go auto`** — auto mode: runs all phases end-to-end, only stops on a hard failure.
+**`go`** — gated mode: runs the plan; an action outside the manifest, or a blocked phase with nothing else to run, asks you.
+**`go auto`** — auto mode: runs all phases end-to-end; a blocked phase is parked while independent phases continue, and you are asked once when nothing else can run.
 
 ### What happens after you walk away (auto mode)
 
@@ -69,16 +69,14 @@ tail -f .orchestrate/logs/heartbeat.log   # what tend did
 
 ### 1. Single focused task with oversight
 
-Use gated mode when you want to review each phase before the next one starts — code review, database migrations, anything where a bad phase would be costly to undo.
+Use gated mode when you want the explicit `go` and the manifest to be the checkpoint — code review, database migrations, anything where a bad phase would be costly to undo. Read the `## Manifest` before you say `go`: it lists the pushes, deletes, downloads and spend the run may do without asking again.
 
 ```
 /task-orchestrate "add Stripe webhook handling to the payments service"
 > go
 ```
 
-After each phase completes: `⏸ Ready for Phase 2 — "go" · changes · "skip" · "abort"`
-
-If you close the session before typing `go`, tend will push-notify you that the phase is ready. It will not advance a gated session — that requires your explicit `go`.
+Phases then run without a per-phase pause. An action outside the manifest pauses with `⏸ Proceeding requires approval — "go" · changes · "skip" · "abort"`. Nothing runs without your explicit `go`.
 
 ---
 
@@ -174,9 +172,9 @@ Every new task's planning phase reads Shared Context first. The orchestrator inc
 
 | | Gated (`go`) | Auto (`go auto`) |
 |--|--------------|------------------|
-| After each ✅ phase | Pauses for your `go` | Continues immediately |
+| After each ✅ phase | Continues immediately (a heavy action outside the manifest pauses) | Continues immediately (same exception) |
 | On ⚠️ gap | Retries automatically, then pauses | Retries automatically, continues if resolved |
-| On ❌ failure | Pauses, waits for `retry / skip / replan / abort` | Same — both modes halt on hard failure |
+| On ❌ failure | Parks the phase, runs independent phases, asks once when nothing else can run | Same |
 | Tend watchdog | Notifies you phase is ready, never advances | Advances `awaiting_critic` stalls automatically |
 
 **Rule of thumb:** use `go auto` for tasks where you've done similar work before and trust the plan. Use `go` for new territory, risky changes, or anything touching production.
@@ -205,8 +203,8 @@ Both land `mode: auto` (no human `go` needed) and are drained like any other inb
 
 ## When the Orchestrator Stops Itself (needs_human)
 
-The orchestrator gates you (in both modes) when:
-- A phase hard-fails after retries
+The orchestrator parks the phase (in both modes), keeps running every phase that does not depend on it, and gates you once when nothing else can run, when:
+- A phase hard-fails after retries and the block is a concrete external dependency
 - A blocker is caused by this task's own changes (not pre-existing)
 - The rabbit-hole limit is hit (4 retries on the same phase)
 

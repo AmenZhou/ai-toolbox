@@ -15,7 +15,8 @@ set -euo pipefail
 PASS=0
 FAIL=0
 PROJECT_ROOT="${PROJECT_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
-SKILL_SRC="$HOME/apps/ai-toolbox/skills/task-orchestrate/SKILL.md"
+SKILL_SRC_DEFAULT="$HOME/apps/ai-toolbox/skills/task-orchestrate/SKILL.md"
+SKILL_SRC="${SKILL_SRC:-$SKILL_SRC_DEFAULT}"
 SKILL_INSTALLED="$HOME/.claude/skills/task-orchestrate/SKILL.md"
 MONITOR_DIR="$HOME/apps/ai-toolbox/skills/task-orchestrate/monitor"
 CURSOR_AGENT="$HOME/.local/bin/cursor-agent"
@@ -30,6 +31,16 @@ skill_has() {
     ok "$label"
   else
     fail "$label"
+  fi
+}
+
+skill_lacks() {
+  local pattern="$1"
+  local label="$2"
+  if grep -qE "$pattern" "$SKILL_SRC" 2>/dev/null; then
+    fail "$label"
+  else
+    ok "$label"
   fi
 }
 
@@ -151,11 +162,95 @@ skill_has 'no shared context from the implementation phases' \
 skill_has 'Review: <PASS \| PARTIAL: <gap> \| FAIL: <reason>>' \
   "§6b-direct requires the never-silent Review: output line"
 
+# ── 4b. Learning plan (task 20261226-015654): R1-R9 rules + R9 guards ─────────
+echo ""
+echo "4b. Learning ledger, replan, manifest, park (R1-R9) and guards"
+
+# R1 — learning ledger
+skill_has '^## Learning Ledger & Replan' "R1 ledger: section 'Learning Ledger & Replan' exists"
+skill_has '\{ID\}-learned\.md' "R1 ledger: one append-only file per task at logs/{ID}-learned.md"
+skill_has 'L<n> \| phase <k> \| fact\|decision\|constraint\|failure' "R1 ledger: entry line format with the four entry types"
+skill_has 'evidence: <path:line or command output file> \| affects: <phase numbers> \| scope: task\|project' "R1 ledger: entry carries evidence, affects and scope fields"
+skill_has "agent's self-report alone is not evidence" "R1 ledger: an agent self-report alone is not evidence"
+skill_has 'plus every `scope: project` entry' "R1 ledger: phase start reads affecting entries plus project-scope entries"
+skill_has 'never paste ledger text into the prompt' "R1 ledger: agent prompts get the ledger PATH, never pasted text"
+skill_has 'recorded as `decision` entries' "R1 ledger: an owner answer is recorded as a decision entry"
+skill_has 'is not asked again in the task' "R1 ledger: a question the ledger or owner-answers log answers is not re-asked"
+
+# R2 — replan checkpoint
+skill_has '\*\*Replan checkpoint\*\*' "R2 replan: checkpoint step exists in Step C"
+skill_has '\*\*ENVELOPE\*\*: the Goal, the Rules and Out of Scope, the approved `## Manifest`, and the final phase' "R2 replan: envelope = Goal, Rules/Out of Scope, manifest, final-phase ACs"
+skill_has 'one line under `## Plan changes`' "R2 replan: each change is one line under ## Plan changes"
+skill_has 'Never lower or remove an acceptance criterion' "R2 replan: never lower or remove an acceptance criterion"
+skill_has 'At most 3 replans per task' "R2 replan: cap of 3 replans, the 4th is an owner gate"
+skill_has 'touches 3 or more phases gets a read-only `plan-verifier` pass' "R2 replan: plan-verifier pass when 3+ phases change"
+skill_has 'At most 2 fix phases per task' "R2 replan: fix-phase cap of 2 after a failed verification"
+
+# R3 — manifest
+skill_has '`## Manifest` \(mandatory section of the plan\)' "R3 manifest: plan has a mandatory ## Manifest section"
+skill_has 'approves the plan AND the manifest' "R3 manifest: one go approves the plan AND the manifest"
+skill_has 'An action inside the manifest never pauses' "R3 manifest: an action inside the manifest never pauses"
+skill_has 'one outside it is an `\[owner-gate\]`' "R3 manifest: an action outside the manifest is an owner-gate"
+skill_has 'it approves the plan AND its `## Manifest`' "R3 manifest: On go section says go approves plan and manifest"
+
+# R4 — questions
+skill_has 'decided: X \(source: Y\)' "R4 questions: non-critical questions become decided: X (source: Y)"
+skill_has 'Only a \*\*critical\*\* question' "R4 questions: only critical questions are asked, before the go"
+skill_has 'After the go no routine question is asked' "R4 questions: no routine question after the go"
+skill_has '`ask-one-by-one`' "R4 questions: critical questions asked one at a time via ask-one-by-one"
+
+# R5 — gate tier
+skill_has 'behaves as `light`' "R5 gate tier: moderate behaves as light in gated mode"
+skill_has 'heavy, action NOT in the `## Manifest`' "R5 gate tier: heavy pauses only when the action is not in the manifest"
+skill_has 'heavy, action in the `## Manifest`' "R5 gate tier: heavy inside the manifest does not pause"
+skill_lacks 'moderate. AND mode .gated. → pause' "R5 gate tier: Step C no longer pauses moderate in gated mode"
+skill_lacks '⏸ Ready for Phase N\+1' "R5 gate tier: the per-phase moderate pause prompt is gone"
+
+# R6 — blocked phase
+skill_has '\*\*Park, don.t halt\.\*\*' "R6 park: a genuine block is parked, not halted"
+skill_has '`parked_at: <ISO>`, `needs:`, `why:` and `to_clear:`' "R6 park: parked_at / needs / why / to_clear in the phase block"
+skill_has 'keeps running, in both modes' "R6 park: independent phases keep running in both modes"
+skill_has 'Ask the owner ONCE' "R6 park: owner is asked once, when nothing else can run"
+skill_has '^\*\*1\. Check for trivial self-resolution first' "R6 park: Auto-Resolution Check stays as written"
+skill_has '^\*\*2\. If none of those resolve it, apply the Human-Only Block Classifier' "R6 park: Human-Only Block Classifier stays as written"
+skill_has 'The retry ladder is unchanged' "R6 park: retry ladder unchanged"
+skill_lacks 'halt and gate the human' "R6 park: Auto Mode Loop no longer halts on a block"
+
+# R7 — resume and session budget
+skill_has 'Session Budget yield stays' "R7 resume: Session Budget yield stays and its limit is stated"
+skill_has 'the tail of the Learning Ledger' "R7 resume: resume reads the ledger tail"
+skill_has 'Read the tail of `\.orchestrate/logs/\{ID\}-learned\.md`' "R7 resume: State File & Resume reads the ledger tail"
+
+# R8 — completion
+skill_has 'promote every `scope: project` entry' "R8 completion: project-scope ledger entries are promoted"
+skill_has 'ONE digest at the end' "R8 completion: one digest at the end"
+skill_has 'Digest: decided <n>.*plan changes <n>.*parked <n>.*promoted learnings <n>' "R8 completion: digest carries decided / plan changes / parked / promoted learnings"
+skill_has '[Aa]pply the fix-phase rule from \*\*Learning Ledger & Replan\*\*' "R8 completion: the fix-phase rule replaces the gaps gate"
+skill_has 'Completion itself stays mandatory' "R8 completion: Completion stays mandatory"
+
+# R9 — guards that must survive the rewrite
+skill_has 'An explicit "go" or "go auto" is still required before any execution' "R9 guard: explicit go before any execution"
+skill_has '^## Permission Check' "R9 guard: Permission Check section present"
+skill_has '`git push` \(any form\)' "R9 guard: Priority-1 list keeps git push"
+skill_has 'kubectl scale\|patch\|rollout\|apply` without `--dry-run`' "R9 guard: Priority-1 list keeps mutating kubectl"
+skill_has 'bare `rm` \(any invocation' "R9 guard: Priority-1 list keeps bare rm"
+skill_has 'bare `mv` \(any invocation' "R9 guard: Priority-1 list keeps bare mv"
+skill_has 'a file write outside the project root' "R9 guard: Priority-1 list keeps write outside project root"
+skill_has 'delete or overwrite, push/publish/share, money, privacy, a template `\[human\]` step, a decision the owner said they want to make' "R9 guard: owner-gate categories listed"
+skill_has 'always gate when not in the manifest' "R9 guard: owner-gate categories always gate outside the manifest"
+skill_has 'Fork-hook verification \(inline or Agent-dispatched phases alike, non-skippable' "R9 guard: fork-hook verification section present"
+skill_has 'independent-verifier gate — high-stakes execution phases' "R9 guard: independent-verifier gate present"
+skill_has 'all four checkboxes are checked' "R9 guard: Completion four-checkbox rule present"
+skill_has 'Improvement Suggestions filed \(or "none: reason"\)' "R9 guard: Completion item 4 (Improvement Suggestions) present"
+skill_has 'Shared Context updated \(or "n/a' "R9 guard: Completion item 3 (Shared Context) present"
+
 # ── 5. Installed skill sync ───────────────────────────────────────────────────
 echo ""
 echo "5. Installed skill sync"
 
-if [ -f "$SKILL_INSTALLED" ]; then
+if [ "$SKILL_SRC" != "$SKILL_SRC_DEFAULT" ]; then
+  ok "installed-parity check skipped: SKILL_SRC is overridden ($SKILL_SRC)"
+elif [ -f "$SKILL_INSTALLED" ]; then
   ok "installed SKILL.md exists (~/.claude/skills/)"
   # The source holds placeholders; compare the installed copy with the filled-in source.
   FILL="$(dirname "$SKILL_SRC")/../../fill.sh"
@@ -455,7 +550,7 @@ else
   fail "monitor index.html missing parseIsoUtc for History timestamps"
 fi
 
-SKILL_SRC="$HOME/apps/ai-toolbox/skills/task-orchestrate/SKILL.md"
+SKILL_SRC="${SKILL_SRC:-$SKILL_SRC_DEFAULT}"
 if [[ -f "$SKILL_SRC" ]] && grep -q 'COMPLETED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"' "$SKILL_SRC"; then
   ok "Completion mandates COMPLETED_AT via date -u (no rounded placeholders)"
 else
