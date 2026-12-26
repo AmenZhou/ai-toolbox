@@ -42,6 +42,7 @@ mode: auto            # gated only if a step publishes, posts, deploys or delete
 ### spec [agent]
 do: <what to do; may say "follow Step 1 of <skill>">
 outputs: {output_dir}/{slug}.spec.md
+manifest: <optional: gated actions this step may take, by exact name: pushed branch, download, port, spend cap, deleted or overwritten path, spec file updated>
 done when: <checkable statements; they become acceptance criteria>
 
 ### review [agent-review]
@@ -97,6 +98,7 @@ executor from the file count, because one file can be a whole deck. **Descriptio
 - `## Goal` (from the template, inputs filled in) and `## Context`. Context holds the inputs as absolute paths, the template's Rules, and any step that needs access this session lacks (a missing connector, a target not given).
 - `## Acceptance Criteria`, `## Out of Scope` (from Rules), `## Wiki Context` (one `/wiki-context-pack "<goal>" --budget 1500`, or "(unavailable — proceeded without it)").
 - `---`, then `## PHASES`.
+- `## Manifest`, after `## Out of Scope`: every step's `manifest:` line collected, one line per gated action; with no manifest line write "(none: no gated action)". The go-gate recap shows it, and the one "go" approves it.
 - Add empty `## Review Log` and `## Owner Gate` sections at the end, for the phases to fill.
 
 ## Mode 1: plan a task from a template ("create a workflow for…", "use the deck workflow")

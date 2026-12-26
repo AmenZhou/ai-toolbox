@@ -1,6 +1,6 @@
 ---
 name: skill
-version: 3
+version: 4
 description: Create a new skill from a brief - draft, test with fresh agents, an agent review, your approval, a final review of at least two rounds, then install and publish
 inputs: skill_name, brief, reference, output_dir, max_lines
 mode: gated
@@ -17,6 +17,8 @@ A new skill {skill_name}, written from {brief} with {reference} as its reference
 - The skill source holds `@@`-wrapped placeholders for this machine's paths, so tests and reviews use a filled copy at {output_dir}/filled. Whoever changes the skill source refreshes it right after with @@HOME@@/apps/ai-toolbox/fill.sh <skill folder> {output_dir}/filled. Reviewers only read it and never run commands.
 - Never edit the reference material: report findings only.
 - Install, add the CLAUDE.md pointer line, commit, push and merge are separate yes/no answers in human-review. Act on each only if it got a yes.
+- Optional step field `manifest:` = the gated actions the step may take, by exact name (pushed branch, download, port, spend cap, deleted or overwritten path, spec file updated); omit it when there are none.
+- Every gated action a step may take is listed in that step's `manifest:`; the plan's `## Manifest` collects them and the one "go" approves it; an action outside it asks the owner.
 - Never commit on main. Stage files by name. No compound shell commands.
 - Out of scope: the full ai-toolbox sync.sh (it rewrites global files and refreshes every installed skill, replacing this skill's installed folder in full); changing any other skill.
 
@@ -55,10 +57,12 @@ max_rounds: 4
 
 ### install [agent]
 do: Act only if human-review said yes to installing. If the target folder @@HOME@@/.claude/skills/{skill_name} already exists, set the step to stopped and ask before overwriting; after a yes, move the old folder to @@HOME@@/apps/ai-console/tmp/skill-backups/{skill_name}-<UTC date> (outside the skills folder, so it is not loaded as a second skill). Install with @@HOME@@/apps/ai-toolbox/fill.sh <skill folder> @@HOME@@/.claude/skills/{skill_name}: it copies the folder without __pycache__ and old SKILL-v*.md files, with every file filled in. Do not run the full ai-toolbox sync.sh. Run the self-test from the installed copy. Add the CLAUDE.md pointer line only if human-review said yes, and back CLAUDE.md up first.
+manifest: overwrite @@HOME@@/.claude/skills/{skill_name} (only if it exists and human-review said yes to installing), overwrite @@HOME@@/.claude/CLAUDE.md (only if human-review said yes to the pointer line)
 outputs: @@HOME@@/.claude/skills/{skill_name}/, and @@HOME@@/apps/ai-console/tmp/skill-backups/{skill_name}-<UTC date>/ when an old folder was moved
 done when: The self-test passes from the installed copy, or human-review said not to install.
 
 ### publish [agent]
 do: Act only if human-review said yes to committing and pushing. In @@HOME@@/apps/ai-toolbox create the branch feat/{skill_name} from main. Stage only the skill's real files by name (not __pycache__, old SKILL-v*.md files or other untracked files). ai-toolbox is public: run @@HOME@@/apps/ai-toolbox/leak-check.sh @@HOME@@/apps/ai-toolbox/skills/{skill_name} and stop if it finds this machine's real values: replace them with the placeholders, stage those files again, refresh the filled copy, and rerun leak-check until it says clean. Commit only after a clean run on what is staged. Commit with the attribution lines of the session, then push the branch to origin. Merge into main and push main only if human-review said yes to merging.
+manifest: push feat/{skill_name} (only if human-review said yes to committing and pushing), push main (only if human-review said yes to merging)
 outputs: branch feat/{skill_name} on origin
 done when: The branch is pushed (and main too, if approved), or human-review said not to publish.

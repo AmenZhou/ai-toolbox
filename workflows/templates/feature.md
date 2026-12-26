@@ -1,6 +1,6 @@
 ---
 name: feature
-version: 4
+version: 5
 description: Build a feature of a project with specs first - new worktree branch, specs updated with the sdd skill, an agent review of the specs, a spend gate, implementation, two rounds of code review and fixes, a fresh verification, a play-test of the finished build, then commit and push the branch
 inputs: repo, feature, spec_dir, test_command, base_branch, push, playtest
 mode: gated
@@ -23,6 +23,8 @@ mode: gated
 - If {spec_dir} is "none", specs and spec-review are skipped and recorded as "no specs", and the plan marks those phases skipped.
 - No paid model call, no live service and no shared resource (a running stack, a shared port or image name) is used without the owner's yes in spend-gate. Record the state before and restore it after. The play-test may need a server or a port: name it in spend-gate.
 - A spec status follows its evidence: a new requirement is Proposed, or Decided with the owner's date; it becomes Building when code lands on the branch, and Built only after a merge to main.
+- Optional step field `manifest:` = the gated actions the step may take, by exact name (pushed branch, download, port, spend cap, deleted or overwritten path, spec file updated); omit it when there are none.
+- Every gated action a step may take is listed in that step's `manifest:`; the plan's `## Manifest` collects them and the one "go" approves it; an action outside it asks the owner.
 - Ask before deleting, moving or overwriting a file. No compound shell commands. Scratch files go under @@HOME@@/apps/ai-console/tmp/.
 
 ## Steps
@@ -49,6 +51,7 @@ review: Does building or testing {feature} need a paid model call, a live servic
 
 ### implement [agent]
 do: In the worktree, build {feature} to the reviewed specs (or to the owner's description if there are no specs). Use a paid call, a live service or a shared resource only as spend-gate allowed. Write a test for each new requirement id, keep the code to the project's conventions, run {test_command}, and commit on feature/{slug} with messages that name the requirement ids.
+manifest: the spend cap, live service and port that spend-gate names (omit if spend-gate said "not needed")
 outputs: commits on feature/{slug}
 done when: {test_command} passes with no new failure against the baseline, every new requirement id is covered by code and a test (or listed as not done, with the reason), and the worktree is clean.
 
@@ -83,11 +86,13 @@ max_rounds: 3
 ### playtest [agent]
 executor: inline
 do: If {playtest} is "none", record "no play-test" and finish. Otherwise start what the play-test needs (for example a dev server) only as spend-gate allowed, run {playtest} on the final commit for at least one full session, and fix every bug it finds with a test and a commit on feature/{slug}; a change to a spec number or a new rule goes to the owner first. Run it once more, then stop everything it started.
+manifest: the port and server that spend-gate names for the play-test (omit if spend-gate said "not needed")
 outputs: @@HOME@@/apps/ai-console/tmp/{slug}/playtest.md
 done when: The play-test ran on the final commit, each problem it found is fixed with a test or listed with the reason, the last run is clean or its leftovers are listed, nothing it started is still running, {test_command} passes and the worktree is clean.
 
 ### push [agent]
 executor: inline
 do: Act only if {push} is yes; otherwise record "not pushed: push is no" and finish. In the worktree, check that git status is clean apart from files this task made, and stage only those by name (never other untracked files or secrets). Commit what is left with the session's attribution lines, run {test_command} once more, then push feature/{slug} to origin with upstream tracking. Do not push main, merge, or open a merge request. If the push is refused, stop and report the reason; never force-push.
+manifest: push feature/{slug} (only if the owner asked for a push)
 outputs: feature/{slug} on origin
 done when: {push} is no, or origin/feature/{slug} points at the local HEAD (git status says "up to date"), {test_command} passed on that commit, and the commit list since {base_branch} is recorded.
