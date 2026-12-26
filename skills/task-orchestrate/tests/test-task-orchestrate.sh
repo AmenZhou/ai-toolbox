@@ -15,6 +15,7 @@ set -euo pipefail
 PASS=0
 FAIL=0
 PROJECT_ROOT="${PROJECT_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
+# A run from a git worktree must set SKILL_SRC to that worktree's SKILL.md; the default is the main checkout.
 SKILL_SRC_DEFAULT="$HOME/apps/ai-toolbox/skills/task-orchestrate/SKILL.md"
 SKILL_SRC="${SKILL_SRC:-$SKILL_SRC_DEFAULT}"
 SKILL_INSTALLED="$HOME/.claude/skills/task-orchestrate/SKILL.md"
@@ -109,7 +110,7 @@ skill_has 'Project-local smoke scripts' "verify phase mandates running inbox-ref
 skill_has 'disqualifies PASS' "critic gate: any ✗ in AC → PARTIAL minimum"
 skill_has 'fork-hook verification gate' "critic gate: fork-hook verification non-skippable"
 skill_has 'ForkHookVerifier' "fork-spawning phases must verify via ForkHookVerifier, not self-report"
-skill_has 'Premium: retry 1.*premium; retry 2.*halt' "premium retry cap documented (retry 2 → halt)"
+skill_has 'Premium: retry 1.*premium; retry 2.*Rabbit Hole Prevention' "premium retry cap documented (retry 2 → halt)"
 skill_has 'confidence-only gate' "critic applies confidence gate for simple/instructional phases"
 skill_has '6c\. Auto-enqueue wiki-sync' "Completion §6c documents wiki-sync auto-enqueue sub-step"
 skill_has 'enqueue-wiki-sync\.sh <ID>' "§6c documents the model-path mirror call to enqueue-wiki-sync.sh"
@@ -201,8 +202,8 @@ skill_has '`ask-one-by-one`' "R4 questions: critical questions asked one at a ti
 
 # R5 — gate tier
 skill_has 'behaves as `light`' "R5 gate tier: moderate behaves as light in gated mode"
-skill_has 'heavy, action NOT in the `## Manifest`' "R5 gate tier: heavy pauses only when the action is not in the manifest"
-skill_has 'heavy, action in the `## Manifest`' "R5 gate tier: heavy inside the manifest does not pause"
+skill_has 'heavy \(Priority-1 action\), action NOT in the `## Manifest`' "R5 gate tier: a Priority-1 action outside the manifest parks the phase"
+skill_has 'heavy \(Priority-1 action\), action in the `## Manifest`' "R5 gate tier: heavy inside the manifest does not pause"
 skill_lacks 'moderate. AND mode .gated. → pause' "R5 gate tier: Step C no longer pauses moderate in gated mode"
 skill_lacks '⏸ Ready for Phase N\+1' "R5 gate tier: the per-phase moderate pause prompt is gone"
 
@@ -243,6 +244,64 @@ skill_has 'independent-verifier gate — high-stakes execution phases' "R9 guard
 skill_has 'all four checkboxes are checked' "R9 guard: Completion four-checkbox rule present"
 skill_has 'Improvement Suggestions filed \(or "none: reason"\)' "R9 guard: Completion item 4 (Improvement Suggestions) present"
 skill_has 'Shared Context updated \(or "n/a' "R9 guard: Completion item 3 (Shared Context) present"
+
+# Review round 1 fixes (task 20261226-015654)
+GUIDE_SRC="$(dirname "$SKILL_SRC")/GUIDE.md"
+guide_lacks() {
+  if grep -qE "$1" "$GUIDE_SRC" 2>/dev/null; then fail "$2"; else ok "$2"; fi
+}
+# 1 park-only wording
+skill_has 'park the phase, ask once when nothing else can run' "R1fix park-only: table row says park, ask once"
+skill_lacks 'pause in \*\*both\*\* modes' "R1fix park-only: old 'pause in both modes' gone"
+skill_lacks 'pauses even in auto mode' "R1fix park-only: old 'pauses even in auto mode' gone"
+skill_lacks 'feeds-approval-gate\) and not in the manifest' "R1fix park-only: old heavy-or-feeds-approval prompt gone"
+skill_has '"approve" is answered by the owner adding the action to the manifest' "R1fix park-only: approve = owner adds the action to the manifest"
+guide_lacks 'Proceeding requires approval' "R1fix park-only: GUIDE has no second pause prompt"
+guide_lacks 'Retries automatically, then pauses' "R1fix GUIDE: old retry-then-pause row gone"
+guide_lacks 'Tend watchdog \|' "R1fix GUIDE: removed Tend watchdog row gone"
+guide_lacks 'would be the 4th replan' "R1fix GUIDE: no 4th-replan wording"
+# 2 pre-run manifest check
+skill_has '\*\*Pre-run manifest check' "R2fix pre-run: check exists in the Execution Loop"
+skill_has 'PARK the phase without running it' "R2fix pre-run: out-of-manifest phase parked without running"
+skill_has 'needs: owner approval of <action>' "R2fix pre-run: park carries needs: owner approval of <action>"
+skill_has 'Step C only records `✓` here' "R2fix pre-run: Step C only records the check result"
+skill_has 'stays under the project CLAUDE.md review-script rule even when the manifest lists it' "R2fix pre-run: live kubectl/helm stays under the review-script rule"
+skill_has 'applies to failures, not to a park caused by a missing manifest approval' "R2fix pre-run: Auto-Resolution Check does not unpark a missing approval"
+skill_has 'treated as an empty manifest' "R2fix pre-run: a plan with no ## Manifest is an empty manifest"
+# 3 matrix-heavy
+skill_has 'behaves as `moderate` \(audit note, no pause\)' "R3fix matrix-heavy: no Priority-1 action behaves as moderate"
+skill_lacks 'Every `heavy` action must also appear' "R3fix matrix-heavy: old 'every heavy action in Manifest' wording gone"
+# 13 replan envelope
+skill_has 'Never drop Test & Verify or Completion' "R13fix replan: never drop Test & Verify or Completion"
+skill_has "dropped phase's acceptance criteria must move to a remaining phase" "R13fix replan: dropped phase's ACs move on"
+skill_has 'means the Test & Verify phase' "R13fix replan: final phase = Test & Verify"
+# 14 fix-phase
+skill_has 'only after the retry ladder is exhausted' "R14fix fix-phase: starts after the retry ladder"
+skill_has 'before Completion when the `✗` is in Test & Verify' "R14fix fix-phase: insertion point for a Test & Verify failure"
+skill_has 'reset the failed verify phase to `pending` and run it again' "R14fix fix-phase: failed verify phase reset and re-run"
+skill_has 'renumbers the later phases, their `depends_on` and `affects:` entries' "R14fix fix-phase: renumbering rule"
+skill_has 'outside the 3-replan count' "R14fix fix-phase: logged, outside the replan count"
+skill_has 'Completion stays last and its checkboxes stay unchecked' "R14fix fix-phase: Completion stays last with unchecked boxes"
+# 5 counters and plan-verifier
+skill_has 'replans: 0`, `fix_phases: 0` and `manifest_approved' "R5fix counters: replans, fix_phases, manifest_approved initialised"
+skill_has 'Each replan beyond the 3rd is an owner gate' "R5fix replan: every replan beyond the 3rd is an owner gate"
+skill_has 'A REVISE result means revise the replan once' "R5fix replan: REVISE rule"
+skill_has 'a second REVISE is an owner gate' "R5fix replan: second REVISE is an owner gate"
+# 6 no halt
+skill_lacks 'retry 3 → halt' "R6fix: ladder no longer says halt"
+skill_lacks 'halt on retry 4' "R6fix: inline ladder no longer says halt"
+# 12 claim not proof
+skill_has "An agent's report is a claim, not proof" "R12fix critic: an agent report is a claim, not proof"
+# 10 go vs go auto
+skill_has 'What `go` and `go auto` still differ in' "R10fix: go vs go auto difference stated"
+# 19 conditional manifest items
+for t in deck feature skill; do
+  if grep -q 'A conditional manifest item keeps its condition' "$(dirname "$SKILL_SRC")/../../workflows/templates/$t.md" 2>/dev/null; then
+    ok "R19fix template $t: conditional manifest item keeps its condition"
+  else
+    fail "R19fix template $t: conditional manifest item keeps its condition"
+  fi
+done
 
 # ── 5. Installed skill sync ───────────────────────────────────────────────────
 echo ""

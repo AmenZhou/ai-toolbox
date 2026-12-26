@@ -98,7 +98,7 @@ executor from the file count, because one file can be a whole deck. **Descriptio
 - `## Goal` (from the template, inputs filled in) and `## Context`. Context holds the inputs as absolute paths, the template's Rules, and any step that needs access this session lacks (a missing connector, a target not given).
 - `## Acceptance Criteria`, `## Out of Scope` (from Rules), `## Wiki Context` (one `/wiki-context-pack "<goal>" --budget 1500`, or "(unavailable — proceeded without it)").
 - `---`, then `## PHASES`.
-- `## Manifest`, after `## Out of Scope`: every step's `manifest:` line collected, one line per gated action; with no manifest line write "(none: no gated action)". The go-gate recap shows it, and the one "go" approves it.
+- `## Manifest`, after `## Out of Scope`: every step's `manifest:` line collected, one line per gated action; with no manifest line write "(none: no gated action)". The go-gate recap shows it, and the one "go" approves it. A conditional manifest item (for example "only if the owner asked for a push" or "only if human-review said yes") keeps its `[human]`/input condition: the manifest records that the go covers it, not that the condition holds.
 - Add empty `## Review Log` and `## Owner Gate` sections at the end, for the phases to fill.
 
 ## Mode 1: plan a task from a template ("create a workflow for…", "use the deck workflow")

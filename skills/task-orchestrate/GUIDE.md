@@ -76,7 +76,7 @@ Use gated mode when you want the explicit `go` and the manifest to be the checkp
 > go
 ```
 
-Phases then run without a per-phase pause. An action outside the manifest pauses with `⏸ Proceeding requires approval — "go" · changes · "skip" · "abort"`. Nothing runs without your explicit `go`.
+Phases then run without a per-phase pause. A phase whose action is outside the manifest is parked before it runs, and you are asked once, when nothing else can run, with `⏸ retry · skip · replan · abort · instruct` (answer "approve" by adding the action to the manifest; the phase is then retried). Nothing runs without your explicit `go`.
 
 ---
 
@@ -172,10 +172,11 @@ Every new task's planning phase reads Shared Context first. The orchestrator inc
 
 | | Gated (`go`) | Auto (`go auto`) |
 |--|--------------|------------------|
-| After each ✅ phase | Continues immediately (a heavy action outside the manifest pauses) | Continues immediately (same exception) |
-| On ⚠️ gap | Retries automatically, then pauses | Retries automatically, continues if resolved |
+| After each ✅ phase | Continues immediately | Continues immediately |
+| Action outside the manifest | Phase is parked before it runs; asked once when nothing else can run | Same |
+| On ⚠️ gap | Retries up the ladder, then goes to Rabbit Hole Prevention (replan inside the envelope, owner gate outside it) | Same |
 | On ❌ failure | Parks the phase, runs independent phases, asks once when nothing else can run | Same |
-| Tend watchdog | Notifies you phase is ready, never advances | Advances `awaiting_critic` stalls automatically |
+| MCP phases | Pause for approval unless pre-approved | Pre-approved with `go auto, approve MCP: <list>` |
 
 **Rule of thumb:** use `go auto` for tasks where you've done similar work before and trust the plan. Use `go` for new territory, risky changes, or anything touching production.
 
@@ -206,7 +207,7 @@ Both land `mode: auto` (no human `go` needed) and are drained like any other inb
 The orchestrator parks the phase (in both modes), keeps running every phase that does not depend on it, and gates you once when nothing else can run, when:
 - A phase hard-fails after retries and the block is a concrete external dependency
 - A blocker is caused by this task's own changes (not pre-existing)
-- The rabbit-hole limit is hit (4 retries on the same phase)
+- The rabbit-hole limit is hit (4 retries on the same phase): the orchestrator replans inside the envelope on its own; you are asked only when the revised plan leaves the envelope (Goal, Rules, Out of Scope, manifest, final acceptance criteria) or would be beyond the 3rd replan
 
 You'll see: `⏸ retry · skip · replan · abort · instruct`
 

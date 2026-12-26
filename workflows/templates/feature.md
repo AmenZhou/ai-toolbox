@@ -24,7 +24,7 @@ mode: gated
 - No paid model call, no live service and no shared resource (a running stack, a shared port or image name) is used without the owner's yes in spend-gate. Record the state before and restore it after. The play-test may need a server or a port: name it in spend-gate.
 - A spec status follows its evidence: a new requirement is Proposed, or Decided with the owner's date; it becomes Building when code lands on the branch, and Built only after a merge to main.
 - Optional step field `manifest:` = the gated actions the step may take, by exact name (pushed branch, download, port, spend cap, deleted or overwritten path, spec file updated); omit it when there are none.
-- Every gated action a step may take is listed in that step's `manifest:`; the plan's `## Manifest` collects them and the one "go" approves it; an action outside it asks the owner.
+- Every gated action a step may take is listed in that step's `manifest:`; the plan's `## Manifest` collects them and the one "go" approves it; an action outside it asks the owner. A conditional manifest item keeps its condition; the manifest records that the go covers it.
 - Ask before deleting, moving or overwriting a file. No compound shell commands. Scratch files go under @@HOME@@/apps/ai-console/tmp/.
 
 ## Steps

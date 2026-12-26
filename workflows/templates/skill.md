@@ -18,7 +18,7 @@ A new skill {skill_name}, written from {brief} with {reference} as its reference
 - Never edit the reference material: report findings only.
 - Install, add the CLAUDE.md pointer line, commit, push and merge are separate yes/no answers in human-review. Act on each only if it got a yes.
 - Optional step field `manifest:` = the gated actions the step may take, by exact name (pushed branch, download, port, spend cap, deleted or overwritten path, spec file updated); omit it when there are none.
-- Every gated action a step may take is listed in that step's `manifest:`; the plan's `## Manifest` collects them and the one "go" approves it; an action outside it asks the owner.
+- Every gated action a step may take is listed in that step's `manifest:`; the plan's `## Manifest` collects them and the one "go" approves it; an action outside it asks the owner. A conditional manifest item keeps its condition; the manifest records that the go covers it.
 - Never commit on main. Stage files by name. No compound shell commands.
 - Out of scope: the full ai-toolbox sync.sh (it rewrites global files and refreshes every installed skill, replacing this skill's installed folder in full); changing any other skill.
 
