@@ -25,7 +25,7 @@ mode: gated
 - A spec status follows its evidence: a new requirement is Proposed, or Decided with the owner's date; it becomes Building when code lands on the branch, and Built only after a merge to main.
 - Optional step field `manifest:` = the gated actions the step may take, by exact name (pushed branch, download, port, spend cap, deleted or overwritten path, spec file updated); omit it when there are none.
 - Every gated action a step may take is listed in that step's `manifest:`; the plan's `## Manifest` collects them and the one "go" approves it; outside the manifest the phase is parked and the owner is asked once, when nothing else can run. A conditional manifest item keeps its condition; the manifest records that the go covers it.
-- Ask before deleting, moving or overwriting a file, unless the action is in the manifest. No compound shell commands. Scratch files go under @@HOME@@/apps/ai-console/tmp/.
+- Do not delete, move or overwrite a file unless the action is in the manifest (otherwise the phase is parked, see the previous rule). No compound shell commands. Scratch files go under @@HOME@@/apps/ai-console/tmp/.
 
 ## Steps
 

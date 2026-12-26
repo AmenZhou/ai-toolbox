@@ -78,7 +78,7 @@ executor from the file count, because one file can be a whole deck. **Descriptio
   - Never pass this task file, earlier rounds or your own summary. They anchor the reviewer.
   - Fix the comments, log them, and start the next round with a new agent.
   - Earlier rounds keep the rule: fix the comments, log them, and start a fresh round. Also close the phase ✅ when max_rounds is reached and the final round's comments are all accuracy-only (all fixed and logged under `## Review Log`); a round with zero comments closes it as before.
-  - An accuracy-only fix is a change that makes the file match a named source file, quotes that source in its log line, and adds no claim or number that is not in that source. With no source, ask.
+  - An accuracy-only fix is a change that makes the file match a named source file, quotes that source in its log line, and adds no claim or number that is not in that source. With no source, it is not accuracy-only: handle it as an ordinary comment, and a leftover goes to `needs:`.
   - Any other leftover at the round limit: fix what you can, log it, and stop the phase ❌. Use `needs:` owner decision, `why:` review round limit reached, `to_clear:` "one more round" or "accept as is". A comment that disputes a meaning or claim is never accuracy-only: it always goes to `needs:`.
 
 **`human` step** becomes `### Phase N: <ID> — <title> [inline · owner gate]`, with these acceptance criteria:

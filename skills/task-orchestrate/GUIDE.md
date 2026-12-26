@@ -216,6 +216,7 @@ You'll see: `⏸ retry · skip · replan · abort · instruct · approve`
 - **replan** — generate a revised plan for the remaining phases
 - **abort** — archive and stop
 - **instruct** — you provide a correction, orchestrator re-runs with it
+- **approve** — add the parked action to the manifest, then re-run the phase
 
 ---
 
