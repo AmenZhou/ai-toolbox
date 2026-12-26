@@ -36,12 +36,14 @@ done when: SKILL.md is under {max_lines} lines, the filled copy exists and every
 
 ### tests [agent]
 do: Tests run on the filled copy; fixes go in the source, then refresh the filled copy (see Rules). Run four tests with fresh agents, each on copies of the material in {output_dir}. (1) The self-test, and one run of the skill on real reference material: report findings, never edit the reference. (2) A made-up topic, end to end, stopping at each approval gate. (3) A request the skill must refuse. (4) An input with no source, which must be left out and listed. Fix every gap found in SKILL.md and rerun the test that exposed it.
+manifest: edit the skill folder {output_dir} or ai-toolbox skills/{skill_name} (as the step names it): @@HOME@@/apps/ai-toolbox/skills/{skill_name}/ and {output_dir}/filled
 outputs: {output_dir}/{slug}.tests.md
 done when: Each test is recorded as pass or fail, and every gap is fixed or listed.
 
 ### agent-review [agent-review]
 reads: draft, tests
 review: Judge the filled copy of SKILL.md, not the source with placeholders (see Rules). Can an agent follow SKILL.md without guessing? Is there a rule with no exemption, a term that is not defined, a contradiction between two steps, or a file the skill names that does not exist?
+manifest: edit the skill folder {output_dir} or ai-toolbox skills/{skill_name} (as the step names it): @@HOME@@/apps/ai-toolbox/skills/{skill_name}/ and {output_dir}/filled
 until: no comments
 max_rounds: 3
 
@@ -52,11 +54,12 @@ review: Comments on the steps, the wording and the limits? Four separate yes or 
 ### final-review [agent-review]
 reads: draft, human-review comments
 review: The agent-review questions, plus: is every human-review comment fixed?
+manifest: edit the skill folder {output_dir} or ai-toolbox skills/{skill_name} (as the step names it): @@HOME@@/apps/ai-toolbox/skills/{skill_name}/ and {output_dir}/filled
 until: no comments
 max_rounds: 4
 
 ### install [agent]
-do: Act only if human-review said yes to installing. If the target folder @@HOME@@/.claude/skills/{skill_name} already exists, set the step to stopped and ask before overwriting, unless the action is in the manifest; after a yes (or when the manifest covers it), move the old folder to @@HOME@@/apps/ai-console/tmp/skill-backups/{skill_name}-<UTC date> (outside the skills folder, so it is not loaded as a second skill). Install with @@HOME@@/apps/ai-toolbox/fill.sh <skill folder> @@HOME@@/.claude/skills/{skill_name}: it copies the folder without __pycache__ and old SKILL-v*.md files, with every file filled in. Do not run the full ai-toolbox sync.sh. Run the self-test from the installed copy. Add the CLAUDE.md pointer line only if human-review said yes, and back CLAUDE.md up first.
+do: Act only if human-review said yes to installing. If the target folder @@HOME@@/.claude/skills/{skill_name} already exists, park the phase with `needs: owner approval to overwrite`, unless the action is in the manifest; after a yes (or when the manifest covers it), move the old folder to @@HOME@@/apps/ai-console/tmp/skill-backups/{skill_name}-<UTC date> (outside the skills folder, so it is not loaded as a second skill). Install with @@HOME@@/apps/ai-toolbox/fill.sh <skill folder> @@HOME@@/.claude/skills/{skill_name}: it copies the folder without __pycache__ and old SKILL-v*.md files, with every file filled in. Do not run the full ai-toolbox sync.sh. Run the self-test from the installed copy. Add the CLAUDE.md pointer line only if human-review said yes, and back CLAUDE.md up first.
 manifest: overwrite @@HOME@@/.claude/skills/{skill_name} (only if it exists and human-review said yes to installing), mv @@HOME@@/.claude/skills/{skill_name} to @@HOME@@/apps/ai-console/tmp/skill-backups/{skill_name}-<UTC date> (only if it exists and human-review said yes to installing), overwrite @@HOME@@/.claude/CLAUDE.md (only if human-review said yes to the pointer line)
 outputs: @@HOME@@/.claude/skills/{skill_name}/, and @@HOME@@/apps/ai-console/tmp/skill-backups/{skill_name}-<UTC date>/ when an old folder was moved
 done when: The self-test passes from the installed copy, or human-review said not to install.

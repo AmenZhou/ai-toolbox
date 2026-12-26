@@ -19,7 +19,7 @@ A deck about {topic} for {audience}, at {output_dir}/{slug}.html, built from an 
 - Counts and IDs only: no URL, host name, person's name, address or private data from the sources appears on a slide or in the spec. Before every review step, run the project's leak check script if it has one; otherwise grep the deck and spec for URLs, email addresses and host names. Any hit is fixed before the review starts.
 - final-review runs at least 2 rounds, each with a new fresh agent, even if round 1 returns no comments. The task format has no field for this, so the plan's acceptance criteria for final-review must say it in words: "at least 2 rounds, the last one with zero comments, or, when max_rounds was reached, only accuracy-only comments that were all fixed and logged".
 - The round limit is the only exception: when max_rounds is reached and the final round's comments are all accuracy-only (all fixed and logged), the phase closes. Every earlier round keeps "fix, then a fresh round". Any other leftover uses `needs:`.
-- Optional step field `manifest:` = the gated actions the step may take, by exact name (pushed branch, download, port, spend cap, deleted or overwritten path, spec file updated); omit it when there are none. This template has no such step.
+- Optional step field `manifest:` = the gated actions the step may take, by exact name (pushed branch, download, port, spend cap, deleted or overwritten path, spec file updated); omit it when there are none. The spec step has one, for an existing deck.
 - Every gated action a step may take is listed in that step's `manifest:`; the plan's `## Manifest` collects them and the one "go" approves it; outside the manifest the phase is parked and the owner is asked once, when nothing else can run. A conditional manifest item keeps its condition; the manifest records that the go covers it.
 - Out of scope: publishing, committing or pushing the deck; editing the sources.
 
@@ -27,6 +27,7 @@ A deck about {topic} for {audience}, at {output_dir}/{slug}.html, built from an 
 
 ### spec [agent]
 do: Invoke /sdd-create-deck. If {existing_deck} is given, use its update mode: read the deck and its spec, back up both files (copy, never overwrite a backup), and change the spec first; spec-approval then shows the owner that change before any slide is edited. Read every source in full. Write the deck spec following its Step 1 (the spec template is in its assets folder), but skip its "stop and wait for a yes": spec-approval is that stop.
+manifest: edit existing_deck and its spec (only if existing_deck is given)
 outputs: {output_dir}/{slug}.spec.md
 done when: Every key point names the source that proves it; every number has a source; the sdd-create-deck spec-only check passes.
 

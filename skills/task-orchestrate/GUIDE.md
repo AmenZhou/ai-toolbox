@@ -76,7 +76,7 @@ Use gated mode when you want the explicit `go` and the manifest to be the checkp
 > go
 ```
 
-Phases then run without a per-phase pause. A phase whose action is outside the manifest is parked before it runs, and you are asked once, when nothing else can run, with `⏸ retry · skip · replan · abort · instruct` (answer "approve" by adding the action to the manifest; the phase is then retried). Nothing runs without your explicit `go`.
+Phases then run without a per-phase pause. A phase whose action is outside the manifest is parked before it runs, and you are asked once, when nothing else can run, with `⏸ retry · skip · replan · abort · instruct · approve` (answer "approve" by adding the action to the manifest; the phase is then retried). Nothing runs without your explicit `go`.
 
 ---
 
@@ -204,12 +204,12 @@ Both land `mode: auto` (no human `go` needed) and are drained like any other inb
 
 ## When the Orchestrator Stops Itself (needs_human)
 
-The orchestrator parks the phase (in both modes), keeps running every phase that does not depend on it, and gates you once when nothing else can run, when:
+The orchestrator parks a phase (in both modes) only when the block is a classifier-confirmed external one; any other failure follows the retry ladder first. It keeps running every phase that does not depend on the parked one, and gates you once when nothing else can run, when:
 - A phase hard-fails after retries and the block is a concrete external dependency
 - A blocker is caused by this task's own changes (not pre-existing)
 - The rabbit-hole limit is hit (4 retries on the same phase): the orchestrator replans inside the envelope on its own; you are asked only when the revised plan leaves the envelope (Goal, Rules, Out of Scope, manifest, final acceptance criteria) or would be beyond the 3rd replan
 
-You'll see: `⏸ retry · skip · replan · abort · instruct`
+You'll see: `⏸ retry · skip · replan · abort · instruct · approve`
 
 - **retry** — re-run the phase as-is
 - **skip** — mark it failed, continue (shows dependent phases that will be skipped)

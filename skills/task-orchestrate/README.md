@@ -59,6 +59,7 @@ On phase failure:
 | `retry` | Re-run the failed phase |
 | `skip` | Skip it and continue |
 | `replan` | Revise remaining phases |
+| `approve` | Add the parked action to the manifest, then retry the phase |
 | `abort` | Stop |
 
 ---

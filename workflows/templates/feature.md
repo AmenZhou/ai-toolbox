@@ -32,14 +32,15 @@ mode: gated
 ### worktree [agent]
 executor: inline
 do: Follow the checkout-worktree skill: create the worktree @@HOME@@/apps/<repo folder name>-{slug} on a new branch feature/{slug} from {base_branch} of {repo}, and register it in workspace.local.md. Stop if the folder or the branch already exists. Run {test_command} once as the baseline and record the result.
-manifest: create the worktree @@HOME@@/apps/<repo folder name>-{slug} (outside the project root), and register it in @@HOME@@/apps/ai-console/workspace.local.md
+manifest: create the worktree @@HOME@@/apps/<repo folder name>-{slug} (outside the project root), and every write, commit and test run inside it; register it in @@HOME@@/apps/ai-console/workspace.local.md
 outputs: @@HOME@@/apps/<repo folder name>-{slug}
 done when: The worktree exists on feature/{slug}, it is registered, and the baseline test result is recorded (pass count, or the failures that exist before any change).
 
 ### specs [agent]
-do: If {spec_dir} is "none", record "no specs" and finish this step. Otherwise, if {spec_dir} has a README.md with a status table, follow the sdd-update-specs skill with {feature} as an owner decision: add the new requirements (next free ids, status Proposed or Decided with the date) and update the README, the roadmap and every file the feature touches; it asks the owner once before editing. Otherwise follow spec-driven-development to write a new spec for {feature}. Each requirement must be testable.
+do: If {spec_dir} is "none", record "no specs" and finish this step. Otherwise, if {spec_dir} has a README.md with a status table, follow the sdd-update-specs skill with {feature} as an owner decision: add the new requirements (next free ids, status Proposed or Decided with the date) and update the README, the roadmap and every file the feature touches. The go is the yes: the skill's own ask-once question is skipped because the manifest covers it. Otherwise follow spec-driven-development to write a new spec for {feature}. Each requirement must be testable.
+manifest: update the specs in {spec_dir} (omit if {spec_dir} is none)
 outputs: {spec_dir}
-done when: Every part of {feature} maps to at least one requirement id with a status, the skill's check script passes (sdd-update-specs) or the spec has acceptance criteria per requirement (spec-driven-development), and the owner's yes is recorded.
+done when: Every part of {feature} maps to at least one requirement id with a status, the skill's check script passes (sdd-update-specs) or the spec has acceptance criteria per requirement (spec-driven-development), and the owner's yes is recorded (the go is that yes).
 
 ### spec-review [agent-review]
 reads: specs
