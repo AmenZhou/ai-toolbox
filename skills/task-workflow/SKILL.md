@@ -88,7 +88,7 @@ executor from the file count, because one file can be a whole deck. **Descriptio
 - **Review of finished work** (comments on, or approval of, something already made):
   - One line `review: <review> | phase <n> | reads: <absolute paths>` is under `## Review at end`; the phase is then complete and its dependents run.
   - Note in **Description**: its `review:` question is asked in the end review, not mid-run, with `AskUserQuestion`, the question starting `[owner-gate]`. The answer is recorded word for word, with the date, under `## Owner Gate` → `### <id>`; a change the owner asks for re-runs the affected phases. "go", "resume" or "continue" is not an answer.
-  - A later step that acts only on that answer (install, push) is parked with `needs: owner answer to <id>` until it is given.
+  - A later step that acts only on that answer (install, push) is parked with `needs: owner answer to <id>` until it is given. So is any push, publish, share, delete or spend step that depends on an unanswered approval step, whatever its wording and even when the manifest lists it.
 - **Approval or spend question** (needed before work happens):
   - The answer is recorded under `## Preflight`, asked before the go, and the manifest names the spend cap and gated actions it allows. The phase completes from that record; spend over the cap, or an action outside the manifest, parks the phase that would do it.
 

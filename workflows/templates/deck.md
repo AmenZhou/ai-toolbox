@@ -14,7 +14,7 @@ A deck about {topic} for {audience}, at {output_dir}/{slug}.html, built from a s
 
 ## Rules
 - Use the sdd-create-deck skill (the spec-driven deck skill) for every deck step: invoke it with the Skill tool (/sdd-create-deck). It is installed at @@HOME@@/.claude/skills/sdd-create-deck/ (source: @@HOME@@/apps/ai-toolbox/skills/sdd-create-deck/); its deck template, spec template and check script are in that folder. Never edit the reference deck it points to.
-- Every fix after a review comment uses its update mode: change the spec first, back up both files, give a changed slide a new data-edit-key, rerun the check with --before, and look at every changed slide.
+- Every fix after a review comment uses its update mode: change the spec first, back up both files, give a changed slide a new data-edit-key, rerun the check with --before, and look at every changed slide. Skip that mode's "show the changes and edit after a yes": the go covers it for fixes to review comments, and the next rule says which changes still wait.
 - An accuracy-only fix (a change that makes the file match a named source file, quotes that source in its log line, and adds no claim or number that is not in that source; with no source, it is not accuracy-only) is applied without a yes and logged as an `accuracy fix:` line under `### Accuracy fixes (agent, not owner decisions)` in the spec. A change to key points, storyline, claims or scope still needs the owner's yes: before the spec is approved it is part of what the end review shows; after that it parks the phase.
 - Every number on a slide comes from the spec's numbers of record, and each of those has a source. A proposal never reads as a decision.
 - Counts and IDs only: no URL, host name, person's name, address or private data from the sources appears on a slide or in the spec. Before every review step, run the project's leak check script if it has one; otherwise grep the deck and spec for URLs, email addresses and host names. Any hit is fixed before the review starts.
@@ -27,7 +27,7 @@ A deck about {topic} for {audience}, at {output_dir}/{slug}.html, built from a s
 ## Steps
 
 ### spec [agent]
-do: Invoke /sdd-create-deck. If {existing_deck} is given, use its update mode: read the deck and its spec, back up both files (copy, never overwrite a backup), and change the spec first; spec-approval shows the owner that change in the end review. Read every source in full. Write the deck spec following its Step 1 (the spec template is in its assets folder), but skip its "stop and wait for a yes": spec-approval asks it in the end review.
+do: Invoke /sdd-create-deck. If {existing_deck} is given, use its update mode: read the deck and its spec, back up both files (copy, never overwrite a backup), and change the spec first without waiting for a yes; spec-approval shows the owner that change in the end review. Read every source in full. Write the deck spec following its Step 1 (the spec template is in its assets folder), but skip its "stop and wait for a yes": spec-approval asks it in the end review.
 manifest: edit existing_deck and its spec (only if existing_deck is given)
 outputs: {output_dir}/{slug}.spec.md
 done when: Every key point names the source that proves it; every number has a source; the sdd-create-deck spec-only check passes.
