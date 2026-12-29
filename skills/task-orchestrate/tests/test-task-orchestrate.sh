@@ -323,6 +323,11 @@ for t in deck feature skill; do
   file_has "$TPL_DIR/$t.md" "the plan's \`## Manifest\` collects them" "R2r2 R11 template $t maps manifest lines to ## Manifest"
 done
 file_has "$TPL_DIR/deck.md" '^version: 8$' "R2r2 R11 deck template is version 8"
+skill_has 'even when the manifest lists it, for any push' "loose ends: a gated action behind an unanswered approval parks"
+skill_has 'unless it depends on an unanswered approval' "loose ends: the pre-run check names that exception"
+skill_has 'is not asked again' "loose ends: an answered end-review line is not re-asked"
+skill_has 'continue the ID you were running' "loose ends: compaction continues the running task"
+file_has "$TPL_DIR/deck.md" 'Skip that mode' "loose ends: deck review fixes do not ask mid-run"
 file_has "$TPL_DIR/feature.md" '^version: 6$' "R2r2 R11 feature template is version 6"
 file_has "$TPL_DIR/skill.md" '^version: 5$' "R2r2 R11 skill template is version 5"
 skill_has '\*\*Write\*\* at Step C, for ✅ and ⚠️ alike' "R2r2 ledger: written at Step C for pass and partial alike"

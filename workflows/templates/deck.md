@@ -38,12 +38,12 @@ review: Are these the right key points and storyline? Asked in the end review; a
 
 ### slides [agent]
 do: Leave the spec's status as it is (set it to approved only when the end review says yes to spec-approval). Invoke /sdd-create-deck and build the deck following its Steps 2 and 3 (copy its template.html, run its check_deck.py with --spec and look at every slide). If {existing_deck} is given, apply the spec change to that deck with exact edits instead, give every changed slide a new data-edit-key, and run check_deck.py with --before the backup.
-outputs: {output_dir}/{slug}.html
+outputs: {output_dir}/{slug}.html, or {existing_deck} edited in place if given
 done when: Every slide in the spec storyline exists; every number on a slide is in the spec; the check script passes and every slide was looked at.
 
 ### refine [agent]
 do: Follow the rephrase-for-human skill on the words of every slide: lead with the finding, use plain words and short sentences, explain a term at first use, and strip internal detail (tool names, IDs, file paths, jargon). Change wording only, never a number, a date, a decision, a Built / Not built / Proposed / Decided / Open label or an appendix link. Back the deck up first (copy, never overwrite a backup). Give every slide whose editable text changed a new data-edit-key. If a wording rule in the spec changes, update the spec too.
-outputs: {output_dir}/{slug}.html
+outputs: {output_dir}/{slug}.html, or {existing_deck} edited in place if given
 done when: The sdd-create-deck check passes with --before the backup; every number on every slide still matches the spec; every changed slide was looked at on screen; no slide makes a claim it did not make before.
 
 ### agent-review [agent-review]
