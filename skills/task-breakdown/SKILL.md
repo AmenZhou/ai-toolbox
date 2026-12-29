@@ -1,7 +1,7 @@
 ---
 name: task-breakdown
 description: Turn a job (spec, plan doc, rough notes, or the current conversation) into the SMALLEST safe task-orchestrate plan — one `.orchestrate/tasks/{ID}.md` file of right-sized units, most of them a single phase — so a later task-orchestrate run executes the whole job. Use when the user says "break this down into a task plan", "turn this spec into a task-orchestrate plan", "decompose this job for orchestrate to execute", "plan and orchestrate this", or "split this work into phases for /orch". This is the multi-unit decomposer + task-plan writer. Investigation, Challenge and Verify phases are added only where a unit's risk or unknowns earn them, because task-orchestrate already critiques every phase and reviews the finished task. Never starts execution — writes the plan and stops at the orchestrate go-gate.
-version: 4.1.0
+version: 4.0.0
 investigation_model_tier: sonnet
 decomposition_model_tier: sonnet
 ---
@@ -26,11 +26,8 @@ Every phase is an agent dispatch plus a critic pass. A plan that wraps each unit
 investigate → challenge → implement → verify multiplies cost and repeats the same checks, and the
 runtime already supplies two of them for free:
 
-- task-orchestrate's **critic** grades every phase against its `acceptance_criteria` and runs the
-  build/lint/tests when files changed.
-- At Completion it dispatches a fresh-context **independent review** of the whole diff against the
-  task's Acceptance Criteria and Out of Scope list, and the plan's final `Test & Verify` phase checks
-  the job as a whole.
+- task-orchestrate's **critic** grades every phase against its `acceptance_criteria` and runs the build/lint/tests when files changed.
+- At Completion it dispatches a fresh-context **independent review** of the whole diff against the task's Acceptance Criteria and Out of Scope list, and the plan's final `Test & Verify` phase checks the job as a whole.
 
 So a unit defaults to **one phase** — `<ID>-IMPL`, with its approach in Design and its check in Test
 Plan. Add siblings only for these reasons:
@@ -97,20 +94,15 @@ tempting-but-forbidden file, a genuine unresolved question). Do not write "None.
 Job-wide prohibitions go once in the task file's `## Out of Scope`, which the Completion review
 reads. Add an **Implementation Plan** list only when step order is non-obvious.
 
-AC hygiene (these save reruns): derive any count AC from enumerated artifacts
-(`existing + new == asserted`), never from memory; for "0 failures" ACs exclude tests that need
-live local state (running service, installed binary, network/DB) or say so in the AC.
+AC hygiene (these save reruns): derive any count AC from enumerated artifacts (`existing + new == asserted`), never from memory; for
+"0 failures" ACs exclude tests that need live local state (running service, installed binary, network/DB) or say so in the AC.
 
-Executor/tier: INV and CHALLENGE are `agent/Sonnet` (`general-purpose` with `model: "sonnet"`; never
-the Haiku-pinned `scout` or `Explore`). IMPL is `agent/executor` for 3+ files or iteration where the
-agent makes design choices, `agent/mech-executor` when the phase is fully specified and mechanical
-(renames, bulk edits from an explicit spec, tests that follow an existing convention), and
-`inline · execution` for ≤2 files with a clear spec. VERIFY and the final phase are
-`inline · execution`. Write the cell the same way every time: `[agent/executor · execution]`,
-`[agent/mech-executor · execution]`, `[agent/Sonnet · investigation]` or `[inline · execution]`.
-Name an Opus role (`verifier`, `security-reviewer`, `security-executor`) only when the plan wants it
-for a high-stakes phase, and say why in that phase's Description: they matched a generic agent on
-quality in a measured test and cost 1.5x to 1.7x as much (`security-reviewer` was the exception).
+Executor/tier: INV and CHALLENGE are `agent/Sonnet` (`general-purpose` with `model: "sonnet"`; never the Haiku-pinned `scout` or `Explore`). IMPL is `agent/executor`
+for 3+ files or iteration where the agent makes design choices, `agent/mech-executor` when the phase is fully specified and mechanical (renames, bulk edits from an
+explicit spec, tests that follow an existing convention), and `inline · execution` for ≤2 files with a clear spec. VERIFY and the final phase are `inline · execution`.
+Write the cell the same way every time: `[agent/executor · execution]`, `[agent/mech-executor · execution]`, `[agent/Sonnet · investigation]` or `[inline · execution]`.
+Name an Opus role (`verifier`, `security-reviewer`, `security-executor`) only when the plan wants it for a high-stakes phase, and say why in that phase's Description:
+they matched a generic agent on quality in a measured test and cost 1.5x to 1.7x as much (`security-reviewer` was the exception).
 
 ## Step 4 — Gating
 
@@ -169,9 +161,8 @@ acceptance_criteria:
 The final `Test & Verify` phase is mandatory (task-orchestrate's Plan Presentation rule). It is the
 single job-level check; do not add a second aggregate.
 
-**Coverage check before presenting:** every top-level Acceptance Criterion maps to at least one
-phase's own criteria, and the Goal is reachable from the phases together. Fix gaps by adjusting a
-phase now; if closing a gap needs a human decision, ask (Step 1).
+**Coverage check before presenting:** every top-level Acceptance Criterion maps to at least one phase's own criteria, and the Goal
+is reachable from the phases together. Fix gaps by adjusting a phase now; if closing a gap needs a human decision, ask (Step 1).
 
 ## Step 6 — Preflight, present, then STOP at the go-gate
 
@@ -188,9 +179,8 @@ execute it — that runs immediately, in that session (no background dispatch in
 (Optional: type "grill" to pressure-test the plan with an interview first.)
 ```
 
-"grill" runs the `grilling` skill on the plan with the human present; never invoke it unprompted
-(it waits on a human). If the interview changes the plan, edit the file, reprint the table, and
-return to this gate. Do not run any phase or flip the row to `running`; the human owns the go.
+"grill" runs the `grilling` skill on the plan with the human present; never invoke it unprompted (it waits on a human). If the interview changes
+the plan, edit the file, reprint the table, and return to this gate. Do not run any phase or flip the row to `running`; the human owns the go.
 
 ## Example — a three-unit job, 6 phases (not 13)
 
@@ -205,6 +195,5 @@ Job: "Seed MCC fixtures, restart the broken redis-proxy, then run the unit-cost 
 | 5 | P3-3-IMPL | The ramp spec is complete; depends on 2 and 4 |
 | 6 | Test & Verify | depends on 2, 4, 5 |
 
-`mode: gated` because phase 3 mutates the cluster. DS-1 got an INV because of a real unknown, P3-9 a
-VERIFY because its outcome is not in any file, P3-3 neither. The old four-phase-everywhere shape
-would have produced 13 phases for the same job.
+`mode: gated` because phase 3 mutates the cluster. DS-1 got an INV because of a real unknown, P3-9 a VERIFY because its outcome
+is not in any file, P3-3 neither. The old four-phase-everywhere shape would have produced 13 phases for the same job.
