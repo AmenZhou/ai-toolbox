@@ -1,26 +1,18 @@
 #!/usr/bin/env bash
 # test-task-orchestrate.sh — control plane + SKILL.md invariants for /task-orchestrate
 #
-# Two invocation forms:
-#   1. Copied into a project's control plane, run from that project's root:
-#        bash .orchestrate/tests/test-task-orchestrate.sh
-#      (PROJECT_ROOT defaults to two directories up from this script's location)
-#   2. Run directly from its ai-toolbox source location (no copy needed) by pointing
-#      PROJECT_ROOT at the target project explicitly — e.g. this project no longer has
-#      an .orchestrate/tests/ copy destination (archived 2026-08-06, by design):
-#        PROJECT_ROOT=$HOME/apps/ai-console \
-#          bash skills/task-orchestrate/tests/test-task-orchestrate.sh
+# Run from the ai-toolbox source:
+#   bash skills/task-orchestrate/tests/test-task-orchestrate.sh
+# Set PROJECT_ROOT to also check that project's control plane and history.
 set -euo pipefail
 
 PASS=0
 FAIL=0
-PROJECT_ROOT="${PROJECT_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}"
+PROJECT_ROOT="${PROJECT_ROOT:-}"
 # A run from a git worktree must set SKILL_SRC to that worktree's SKILL.md; the default is the main checkout.
 SKILL_SRC_DEFAULT="$HOME/apps/ai-toolbox/skills/task-orchestrate/SKILL.md"
 SKILL_SRC="${SKILL_SRC:-$SKILL_SRC_DEFAULT}"
 SKILL_INSTALLED="$HOME/.claude/skills/task-orchestrate/SKILL.md"
-MONITOR_DIR="$HOME/apps/ai-toolbox/skills/task-orchestrate/monitor"
-CURSOR_AGENT="$HOME/.local/bin/cursor-agent"
 
 ok()   { echo "  ✓ $1"; PASS=$((PASS+1)); }
 fail() { echo "  ✗ $1"; FAIL=$((FAIL+1)); }
@@ -48,34 +40,26 @@ skill_lacks() {
 echo ""
 echo "── task-orchestrate — test suite ────────────────"
 
-# ── 1. Control plane layout ───────────────────────────────────────────────────
-echo ""
-echo "1. Control plane layout"
+# ── 1. Control plane layout (only when PROJECT_ROOT is given) ──────────────────
+if [ -n "$PROJECT_ROOT" ]; then
+  echo ""
+  echo "1. Control plane layout"
 
-for dir in inbox inbox/gated inbox/processed logs tasks; do
-  if [ -d "$PROJECT_ROOT/.orchestrate/$dir" ]; then
-    ok ".orchestrate/$dir/ exists"
-  else
-    fail ".orchestrate/$dir/ missing"
-  fi
-done
+  for dir in logs tasks; do
+    if [ -d "$PROJECT_ROOT/.orchestrate/$dir" ]; then
+      ok ".orchestrate/$dir/ exists"
+    else
+      fail ".orchestrate/$dir/ missing"
+    fi
+  done
 
-if [ -f "$PROJECT_ROOT/.orchestrate/project.md" ]; then
-  ok "project.md exists"
-else
-  fail "project.md missing"
-fi
-
-if grep -q "## Shared Context" "$PROJECT_ROOT/.orchestrate/project.md" 2>/dev/null; then
-  ok "project.md has Shared Context section"
-else
-  fail "project.md missing Shared Context section"
-fi
-
-if grep -q "## Task Registry" "$PROJECT_ROOT/.orchestrate/project.md" 2>/dev/null; then
-  ok "project.md has Task Registry section"
-else
-  fail "project.md missing Task Registry section"
+  for section in "## Shared Context" "## Task Registry"; do
+    if grep -q "$section" "$PROJECT_ROOT/.orchestrate/project.md" 2>/dev/null; then
+      ok "project.md has $section"
+    else
+      fail "project.md missing $section"
+    fi
+  done
 fi
 
 # ── 2. SKILL.md invocation modes ─────────────────────────────────────────────
@@ -104,28 +88,16 @@ skill_has '\{ID\}-verify\.log' "verify log path pattern documented"
 skill_has 'make test' "verify run detects Makefile test target"
 skill_has 'orchestrate-history' "completion archives to orchestrate-history"
 skill_has 'reasoning phase.*agent/premium' "executor table maps reasoning phases to agent/premium"
-skill_has 'Mandatory final phase.*Test & Verify' "plan requires mandatory Test & Verify final phase"
-skill_has 'Background Job Dry-Run' "verify phase mandates dry-run for background jobs"
+skill_has 'Phase N is always `Test & Verify`' "plan requires mandatory Test & Verify final phase"
 skill_has 'Project-local smoke scripts' "verify phase mandates running inbox-referenced smoke scripts"
 skill_has 'disqualifies PASS' "critic gate: any ✗ in AC → PARTIAL minimum"
 skill_has 'fork-hook verification gate' "critic gate: fork-hook verification non-skippable"
 skill_has 'ForkHookVerifier' "fork-spawning phases must verify via ForkHookVerifier, not self-report"
 skill_has 'Premium: retry 1.*premium; retry 2.*Rabbit Hole Prevention' "premium retry cap documented (retry 2 → halt)"
 skill_has 'confidence-only gate' "critic applies confidence gate for simple/instructional phases"
-skill_has '6c\. Auto-enqueue wiki-sync' "Completion §6c documents wiki-sync auto-enqueue sub-step"
-skill_has 'enqueue-wiki-sync\.sh <ID>' "§6c documents the model-path mirror call to enqueue-wiki-sync.sh"
-skill_has 'supplements.*does not replace or modify.*orchestrate-daily-wiki-ingest' "§6c states it supplements (not replaces) orchestrate-daily-wiki-ingest"
-skill_has 'kind: wiki-sync' "§6c documents the kind: wiki-sync ticket contract"
-
-# ── §6c/§6d reconciliation with manual-only reality (task 20260809-021452) ────
-skill_has 'Non-functional without the async infra' \
-  "§6c states plainly it's non-functional without enqueue-wiki-sync.sh + async tend"
-skill_has '2026-08-06' \
-  "§6c cites this project's 2026-08-06 archival as the concrete example"
+skill_has '6c \(removed 2026-08-09\)' "§6c marks the wiki-sync auto-enqueue as removed"
 skill_has 'mandatory, self-contained, never silent' \
   "§6d heading states it's the mandatory, self-contained, never-silent step"
-skill_has 'independent of §6c' \
-  "§6d states it does not depend on §6c's ticket-file succeeding"
 skill_has 'decide if this is worth persisting' \
   "§6d Step 1 is the persistence-worthiness gate"
 skill_has 'grounded-investigate/SKILL\.md`.s own Step 6' \
@@ -217,9 +189,8 @@ skill_has '^\*\*2\. If none of those resolve it, apply the Human-Only Block Clas
 skill_has 'The retry ladder is unchanged' "R6 park: retry ladder unchanged"
 skill_lacks 'halt and gate the human' "R6 park: Auto Mode Loop no longer halts on a block"
 
-# R7 — resume and session budget
-skill_has 'Session Budget yield stays' "R7 resume: Session Budget yield stays and its limit is stated"
-skill_has 'the tail of the Learning Ledger' "R7 resume: resume reads the ledger tail"
+# R7 — resume
+skill_has 'covers a context compaction, a crash or a closed session' "R7 resume: covers compaction and crash"
 skill_has 'Read the tail of `\.orchestrate/logs/\{ID\}-learned\.md`' "R7 resume: State File & Resume reads the ledger tail"
 
 # R8 — completion
@@ -231,13 +202,12 @@ skill_has 'Completion itself stays mandatory' "R8 completion: Completion stays m
 
 # R9 — guards that must survive the rewrite
 skill_has 'An explicit "go" or "go auto" is still required before any execution' "R9 guard: explicit go before any execution"
-skill_has '^## Permission Check' "R9 guard: Permission Check section present"
 skill_has '`git push` \(any form\)' "R9 guard: Priority-1 list keeps git push"
 skill_has 'kubectl scale\|patch\|rollout\|apply` without `--dry-run`' "R9 guard: Priority-1 list keeps mutating kubectl"
 skill_has 'bare `rm` \(any invocation' "R9 guard: Priority-1 list keeps bare rm"
 skill_has 'bare `mv` \(any invocation' "R9 guard: Priority-1 list keeps bare mv"
 skill_has 'a file write outside the project root' "R9 guard: Priority-1 list keeps write outside project root"
-skill_has 'delete or overwrite, push/publish/share, money, privacy, a template `\[human\]` step, a decision the owner said they want to make' "R9 guard: owner-gate categories listed"
+skill_has 'delete or overwrite, push/publish/share, money, privacy, a decision the owner said they want to make' "R9 guard: owner-gate categories listed"
 skill_has 'always gate when not in the manifest' "R9 guard: owner-gate categories always gate outside the manifest"
 skill_has 'Fork-hook verification \(inline or Agent-dispatched phases alike, non-skippable' "R9 guard: fork-hook verification section present"
 skill_has 'independent-verifier gate — high-stakes execution phases' "R9 guard: independent-verifier gate present"
@@ -318,7 +288,6 @@ skill_has 'add it to Test & Verify.s `depends_on`' "R2r2 fix-phase: added to Tes
 skill_has '`total_phases` is \+1 per insert and -1 per drop' "R2r2 replan: total_phases +1 per insert, -1 per drop"
 skill_has 'Test & Verify stays the last phase before Completion' "R2r2 fix-phase: Test & Verify stays last before Completion"
 skill_has 'continue without a new go: the go was already given' "R2r2 resume: manifest_approved resumes without a new go"
-skill_has 'costs one resume, never a question' "R2r2 resume: Session Budget yield costs one resume"
 file_has "$GUIDE_SRC" 'continues without a new go' "R2r2 resume: GUIDE says the same"
 skill_has '\*\*Overwrite\*\* means replacing or deleting an existing file that is not a declared output of the phase and was not created by this task' "R2r2 overwrite is defined"
 skill_has 'the \*\*project root\*\* is the directory whose `.orchestrate/` holds the task file' "R2r2 project root is defined"
@@ -392,10 +361,9 @@ file_has "$TPL_DIR/feature.md" 'Do not delete, move or overwrite a file unless t
 file_has "$(dirname "$SKILL_SRC")/../task-workflow/SKILL.md" 'it is not accuracy-only: handle it as an ordinary comment' "R4 task-workflow: accuracy-only with no source is an ordinary comment"
 skill_has 'A conditional manifest item keeps its condition: it runs only when its condition holds' "R3r3 pre-run check: conditional manifest item keeps its condition"
 skill_has 'action in the owner-gate categories of \*\*Gate Tier\*\*' "R3r3 pre-run check points to the Gate Tier categories"
-skill_has 'A template `human` step \(a phase marked `owner gate`\) is not manifest-checked: it is parked by its own definition' "R3r3 pre-run check: human phase is not manifest-checked, it is parked"
+skill_has 'A template `human` step \(a phase marked `owner gate`\) is not manifest-checked and does not park' "R3r3 pre-run check: human phase is not manifest-checked, it does not park"
 skill_has 'the classifier.s C6 does not apply to it' "R3r3 agent prompt: out-of-manifest blocker is parked, C6 does not apply"
 skill_lacks 'the only routine stop besides the Session Budget yield and MCP gates' "R3r3 old 'only routine stop' wording gone (R12)"
-skill_has 'the one routine pause this skill does not eliminate' "R3r3 Session Budget: one routine pause"
 skill_has 'the question starting `\[owner-gate\]`' "R3r3 park prompt uses AskUserQuestion with [owner-gate]"
 skill_has 'where "adopt" is the `replan` option' "R3r3 Rabbit Hole: the end review offers the revision as the replan option"
 skill_has 'heavy` marks a Priority-1 match or the matrix.s heavy cell' "R3r3 gate tier: heavy marks Priority-1 or the matrix heavy cell"
@@ -441,7 +409,6 @@ skill_lacks 'Mid-flow: pause before each MCP phase' "R12: old MCP mid-flow pause
 skill_lacks 'an MCP phase pauses for approval unless pre-authorized' "R12: old gated-mode MCP pause gone"
 skill_has 'is parked in either mode and is NEVER self-approved' "R12: out-of-manifest Priority-1 or owner-gate action is never self-approved"
 skill_has '\*\*Park, never self-approve\.\*\*' "R12: owner-gate-category actions are parked, never self-approved"
-skill_has 'a template `human` step \(a phase marked `owner gate`\); an MCP phase' "R12: a template human step (owner gate phase) is parked the same way"
 skill_has 'Independent phases keep running, dependents wait, the run goes on to the end' "R12: independent phases run, dependents wait, run goes on"
 skill_has '\*\*The end review\.\*\* When no ready phase remains, Completion runs for the finished work' "R12: end review after Completion for the finished work"
 skill_has 'The digest gains a \*\*Needs your review\*\* list' "R12: the digest gains a Needs your review list"
@@ -451,8 +418,6 @@ skill_has '\*\*Complete only when nothing is parked\.\*\*' "R12: complete only w
 skill_has 'set the registry row to `needs_human` and do not archive the task file until the owner answers' "R12: otherwise needs_human and no archive until the owner answers"
 skill_has 'Record each answer as a ledger `decision` entry' "R12: owner answers are recorded as ledger decision entries"
 skill_has 'only when nothing is parked, set `status: complete`' "R12: Completion step 2 sets complete only when nothing is parked"
-skill_has '\*\*What asks or stops in the middle of a run — the only things:\*\*' "R12: the list of the only mid-run asks exists"
-skill_has 'the explicit go .*the critical questions asked before the go, the Permission Check .*and the Session Budget yield' "R12: the only mid-run asks are go, pre-go questions, Permission Check, Session Budget yield"
 skill_has 'does not override this' "R12: a template step saying ask does not override the rule"
 skill_has 'Neither mode asks in the middle of a run' "R12: both modes behave the same"
 skill_has 'Parked phases do not hold Completion back: it runs for the finished work' "R12: Gated loop runs Completion for finished work"
@@ -478,15 +443,14 @@ skill_has 'A fix phase inherits the declared outputs and manifest coverage of th
 skill_has 'the question is still asked once, BEFORE archiving; the registry stays `needs_human` until the answer' "ADV H-5: the end review question comes before the archive"
 skill_has 'the affected phase is re-run before archiving' "ADV H-5: a changed decision re-runs the phase before archiving"
 skill_lacks 'the task is `complete` and archived as usual' "ADV H-5: old archive-first wording gone"
-skill_has 'a template `human` step, a phase marked `owner gate`' "ADV H-6: the mid-run rule names the template human step"
-skill_has 'A template `human` step \(a phase marked `owner gate`\) is not manifest-checked' "ADV H-6: the manifest check names the template human step"
+skill_has 'or a phase marked `owner gate`\) that says "ask" does not override this' "ADV H-6: the stop rule covers owner gate phases"
 skill_lacks 'A `\[human\]` phase is not manifest-checked' "ADV H-6: old [human] phase wording gone"
-file_has "$WF_SRC" 'its `review:` question is asked in the end review, not mid-run' "ADV H-6: task-workflow human step is parked, question asked in the end review"
+file_has "$WF_SRC" 'its `review:` question is asked in the end review, not mid-run' "ADV H-6: task-workflow human step question is asked in the end review"
 guide_has 'still `pending` or `awaiting_go` is re-presented and waits for `go`' "ADV H-7: GUIDE resume row re-presents an awaiting_go plan"
 skill_lacks 'use the Step C park prompt' "R12: old verification-gap park prompt gone"
 skill_has 'whose end review is still unanswered re-presents that review' "R12: resume re-presents an unanswered end review"
 # R9 guards still present after R12
-skill_has 'the Permission Check \(a denied registry' "R12 guard: the Permission Check stays among the mid-run asks"
+skill_has 'registry rows: retry once, then stop and ask' "R12 guard: a denied registry Edit still stops and asks"
 skill_has 'Never lower or remove an acceptance criterion' "R12 guard: ACs are never lowered"
 skill_has "An agent's report is a claim, not proof" "R12 guard: a report is a claim, not proof"
 file_has "$GUIDE_SRC" 'the review at the end' "R12 GUIDE: describes the review at the end"
@@ -494,6 +458,30 @@ file_has "$GUIDE_SRC" 'Needs your review' "R12 GUIDE: mentions the Needs your re
 guide_lacks 'Pause for approval unless pre-approved' "R12 GUIDE: old MCP pause row gone"
 guide_lacks 'gates you once when nothing else can run' "R12 GUIDE: old mid-run gate wording gone"
 file_has "$README_SRC" 'review at the end' "R12 README: describes the review at the end"
+
+# ── 4d. No pauses, preflight up front (task 20261229-174212) ─────────────────
+echo ""
+echo "4d. No pauses mid-run, preflight before the go"
+skill_lacks '[Ss]ession [Bb]udget|BUDGET|SELF_CHECKPOINT|checkpoint-on-stop' "no session budget, self-yield or checkpoint hook"
+skill_lacks 'Permission Check' "no Permission Check"
+skill_has '^### Preflight \(before the go\)' "Plan Presentation has a Preflight step"
+for item in 'open questions' 'required inputs' 'logins and credentials' 'connectors \(MCP\)' 'downloads$' 'ports$' 'spend cap$' 'gated actions \(see'; do
+  skill_has "^- $item" "Preflight lists per phase: ${item%% *}"
+done
+skill_has 'Check read-only what can be checked' "Preflight checks read-only"
+skill_has 'Ask the critical questions before the go, one at a time' "Preflight asks critical questions one at a time before the go"
+skill_has 'Write the answers and the check results into the plan' "Preflight answers are written into the plan"
+skill_has 'does not start the run: ask that question first' "no run while a critical question is open"
+skill_has 'What stops a run — only these three:\*\* the go .*\(\*\*Preflight\*\*\), and the one end review' "only go, preflight questions and end review stop a run"
+skill_has 'never stops or parks the run' "a template human step never stops or parks"
+skill_has 'write one line under `## Review at end` \(`review:' "a finished-work review goes to the end review"
+skill_has 'asked at \*\*Preflight\*\* and covered by the go' "approval and spend questions are asked at preflight"
+skill_has 'is parked with `needs: owner answer to <id>`' "an action conditional on a review answer waits"
+skill_has 'delete or overwrite, push/publish/share, money, privacy' "delete/push/money/privacy gates kept"
+for old in 'tend' 'launchd' 'inbox' 'heartbeat' 'Session Budget' 'Permission Check' '[Pp]ause'; do
+  if grep -qiwE "$old" "$GUIDE_SRC"; then fail "GUIDE has no '$old' text"; else ok "GUIDE has no '$old' text"; fi
+done
+guide_has 'The preflight questions' "GUIDE describes the preflight"
 
 # ── 5. Installed skill sync ───────────────────────────────────────────────────
 echo ""
@@ -516,7 +504,8 @@ else
   fail "installed SKILL.md not found at $SKILL_INSTALLED"
 fi
 
-# ── 8. Cursor ↔ Claude permission parity ──────────────────────────────────────
+# ── 8. Project checks (only when PROJECT_ROOT is given) ───────────────────────
+if [ -n "$PROJECT_ROOT" ]; then
 echo ""
 echo "8. Cursor ↔ Claude permission parity"
 
@@ -581,133 +570,8 @@ if [[ -x "$SYNC_SCRIPT" ]] || [[ -f "$SYNC_SCRIPT" ]]; then
   fi
 fi
 
-# ── 9. Orchestrate skill — recent pipeline + launchd defaults ─────────────────
-echo ""
-echo "9. Orchestrate skill — pipeline + launchd defaults"
-
-RUN_JOB_SRC="$HOME/apps/ai-toolbox/skills/task-orchestrate/bin/run-job.sh"
-AGENT_EXAMPLE="$HOME/apps/ai-toolbox/skills/task-orchestrate/bin/agent.conf.example"
-WORKFLOW_DOC="$PROJECT_ROOT/docs/orchestrate-inbox-workflow.md"
-ENQUEUE_ANALYZER="$PROJECT_ROOT/.orchestrate/bin/enqueue-analyzer-daily.sh"
-ENQUEUE_WIKI="$PROJECT_ROOT/.orchestrate/bin/enqueue-wiki-ingest-daily.sh"
-
-skill_has '\| `inbox go` \|' "invocation table includes inbox go"
-skill_has '\| `inbox go auto` \|' "invocation table includes inbox go auto"
-skill_has 'improvements-only' "inbox mode supports improvements-only triage"
-skill_has 'source: self' "T-2 handles source: self inbox items"
-skill_has 'awaiting_go.*tasks are never auto-executed' "T-4 awaiting_go skipped in tend go auto queue drain"
-skill_has 'parallel batches of up to 3' "T-4 tend go auto dispatches parallel batches of 3"
-skill_has 'TASK RESULT' "parallel batch subagent returns TASK RESULT block"
-skill_has 'tend go auto <ID>' "invocation modes includes targeted single-task mode"
-skill_has 'Do \*\*not\*\* append to `skill-improvement-backlog.md`' "completion routes suggestions to inbox not backlog"
-skill_has 'inbox/improvement-' "self-improvement writes to inbox/ (not gated/)"
-
-if [[ -f "$RUN_JOB_SRC" ]] && grep -q 'TEND_MODE="\${TEND_MODE:-go auto}"' "$RUN_JOB_SRC" 2>/dev/null; then
-  ok "run-job.sh defaults TEND_MODE to go auto"
-else
-  fail "run-job.sh missing TEND_MODE default (go auto)"
-fi
-
-if [[ -f "$RUN_JOB_SRC" ]] && grep -q 'tend_prompt' "$RUN_JOB_SRC" && grep -q 'go_auto' "$RUN_JOB_SRC"; then
-  ok "run-job.sh maps TEND_MODE to tend prompts"
-else
-  fail "run-job.sh missing TEND_MODE prompt mapping"
-fi
-
-if [[ -f "$RUN_JOB_SRC" ]] && grep -q 'NO --force' "$RUN_JOB_SRC"; then
-  ok "run-job.sh documents no --force for unattended tend"
-else
-  fail "run-job.sh missing no --force safety comment"
-fi
-
-if [[ -f "$AGENT_EXAMPLE" ]] && grep -qE 'TEND_MODE=.*go auto' "$AGENT_EXAMPLE"; then
-  ok "agent.conf.example defaults TEND_MODE to go auto"
-else
-  fail "agent.conf.example missing TEND_MODE=go auto"
-fi
-
-for script in "$ENQUEUE_ANALYZER" "$ENQUEUE_WIKI"; do
-  base="$(basename "$script")"
-  if [[ -f "$script" ]] && grep -q 'run-job.sh" tend' "$script"; then
-    ok "$base triggers immediate tend after enqueue"
-  else
-    fail "$base missing run-job.sh tend trigger"
-  fi
-done
-
-if [[ -f "$WORKFLOW_DOC" ]] && grep -q 'TEND_MODE' "$WORKFLOW_DOC"; then
-  ok "orchestrate-inbox-workflow.md documents TEND_MODE"
-else
-  fail "orchestrate-inbox-workflow.md missing TEND_MODE documentation"
-fi
-
-# T-1 simulation: deferred inbox file must not set NEED_ACTION (isolated temp inbox)
-TMP_INBOX=$(mktemp -d "${TMPDIR:-/tmp}/orch-t1-sim.XXXXXX")
-mkdir -p "$TMP_INBOX/gated"
-DEFERRED="$TMP_INBOX/deferred-test.md"
-ACTIVE="$TMP_INBOX/active-test.md"
-echo 'deferred_at: 2026-06-19T00:00:00Z' > "$DEFERRED"
-echo '# active test' > "$ACTIVE"
-NEED=0
-for f in "$TMP_INBOX"/*.md "$TMP_INBOX"/gated/*.md; do
-  [[ -f "$f" ]] || continue
-  grep -qE '^deferred_at:' "$f" 2>/dev/null && continue
-  NEED=1
-  break
-done
-if [[ "$NEED" -eq 1 ]]; then
-  ok "T-1 deferred_at simulation skips deferred files"
-else
-  fail "T-1 deferred_at simulation — only deferred files present but NEED_ACTION=1 expected with active file"
-fi
-
-# Re-run with only deferred — NEED should stay 0
-rm -f "$ACTIVE"
-NEED=0
-for f in "$TMP_INBOX"/*.md "$TMP_INBOX"/gated/*.md; do
-  [[ -f "$f" ]] || continue
-  grep -qE '^deferred_at:' "$f" 2>/dev/null && continue
-  NEED=1
-  break
-done
-rm -rf "$TMP_INBOX"
-if [[ "$NEED" -eq 0 ]]; then
-  ok "T-1 deferred-only inbox does not trigger action"
-else
-  fail "T-1 deferred-only inbox incorrectly triggers action"
-fi
-
-if [[ "$NEED" -eq 0 ]]; then
-  ok "T-1 deferred-only inbox does not trigger action"
-else
-  fail "T-1 deferred-only inbox incorrectly triggers action"
-fi
-
-# ── 10. History tab — MANIFEST + disk fallback ────────────────────────────────
-echo ""
-echo "10. History tab — MANIFEST + disk fallback"
-
-MONITOR_SERVER="$MONITOR_DIR/server.js"
 MANIFEST="$PROJECT_ROOT/orchestrate-history/MANIFEST.md"
 HISTORY_DIR="$PROJECT_ROOT/orchestrate-history"
-
-if [[ -f "$MONITOR_SERVER" ]] && grep -q 'loadHistoryEntries' "$MONITOR_SERVER"; then
-  ok "monitor server scans orchestrate-history/ for on-disk archives"
-else
-  fail "monitor server missing loadHistoryEntries disk fallback"
-fi
-
-if [[ -f "$MONITOR_SERVER" ]] && grep -q 'findHistoryEntry' "$MONITOR_SERVER"; then
-  ok "monitor server links registry rows via findHistoryEntry"
-else
-  fail "monitor server missing findHistoryEntry"
-fi
-
-skill_has 'Self-check before marking complete' "Completion requires MANIFEST self-check"
-
-skill_has 'Top-level files_changed \(mandatory when non-empty\)' "Inline phase execution requires writing a top-level files_changed: line"
-skill_has 'Pre-archive files_changed self-check' "Completion has a pre-archive check that a top-level files_changed: line exists when any phase changed files"
-
 if [[ -f "$MANIFEST" ]]; then
   BAD_LINES=$(grep -vE '^#|^$|^---$|^[0-9]{4}-[0-9]{2}-[0-9]{2} \|' "$MANIFEST" | grep -E '^[[:space:]]*(\||-|[0-9]{8}-)' || true)
   if [[ -z "$BAD_LINES" ]]; then
@@ -734,556 +598,25 @@ if [[ -f "$MANIFEST" ]]; then
 else
   fail "MANIFEST.md missing at $MANIFEST"
 fi
+fi
 
-# ── 11. Monitor inbox gated/ + History visibility guardrails ─────────────────
+# ── 10. Completion + blocked-task rules ───────────────────────────────────────
 echo ""
-echo "11. Monitor inbox gated/ + History visibility guardrails"
-
-MONITOR_INDEX="$MONITOR_DIR/index.html"
-
-if [[ -f "$MONITOR_SERVER" ]] && grep -q "entry.name === 'gated'" "$MONITOR_SERVER"; then
-  ok "monitor handleInbox scans inbox/gated/ subdirectory"
-else
-  fail "monitor handleInbox missing inbox/gated/ scan"
-fi
-
-if [[ -f "$MONITOR_SERVER" ]] && grep -q 'HISTORY_REGISTRY_ALIASES' "$MONITOR_SERVER"; then
-  ok "monitor server defines HISTORY_REGISTRY_ALIASES for duplicate registry IDs"
-else
-  fail "monitor server missing HISTORY_REGISTRY_ALIASES"
-fi
-
-if [[ -f "$MONITOR_SERVER" ]] && grep -q 'seenFiles.has' "$MONITOR_SERVER"; then
-  ok "monitor buildHistoryRows dedupes by archive filename (seenFiles)"
-else
-  fail "monitor buildHistoryRows missing seenFiles dedupe"
-fi
-
-if [[ -f "$MONITOR_INDEX" ]] && grep -q "replace(/\\[_-\\]/g, ' ')" "$MONITOR_INDEX"; then
-  ok "History search normalizes hyphens/underscores (sy promotion → sy-promotion)"
-else
-  fail "History search missing hyphen normalization in index.html"
-fi
-
-if [[ -f "$MONITOR_INDEX" ]] && grep -q 'historyDateRange' "$MONITOR_INDEX" && grep -q 'setHistoryDateRange' "$MONITOR_INDEX" && grep -q 'isDailyHistoryRow' "$MONITOR_INDEX"; then
-  ok "History tab has date-range filters (Today/7d/30d/All/Daily) for discoverability"
-else
-  fail "History tab missing date-range filter chips (historyDateRange)"
-fi
-
-if [[ -f "$MONITOR_SERVER" ]] && grep -q 'resolveHistoryDatetime' "$MONITOR_SERVER"; then
-  ok "monitor server emits dateIso via resolveHistoryDatetime (no UTC-midnight date-only bug)"
-else
-  fail "monitor server missing resolveHistoryDatetime for History date column"
-fi
-
-if [[ -f "$MONITOR_SERVER" ]] && grep -q 'last_activity is when the task finished' "$MONITOR_SERVER"; then
-  ok "resolveHistoryDatetime prefers last_activity before archive filename timestamp"
-else
-  fail "resolveHistoryDatetime missing last_activity-before-filename-ts fix"
-fi
-
-if [[ -f "$MONITOR_SERVER" ]] && grep -q 'buildCompletionHints' "$MONITOR_SERVER"; then
-  ok "monitor buildCompletionHints infers completion time from heartbeat/logs"
-else
-  fail "monitor server missing buildCompletionHints for History timestamps"
-fi
-
-if [[ -f "$MONITOR_SERVER" ]] && grep -q 'isFutureTimestamp' "$MONITOR_SERVER" && grep -q 'isFutureTimestamp(filenameIso)' "$MONITOR_SERVER"; then
-  ok "resolveHistoryDatetime rejects future archive filename timestamps"
-else
-  fail "monitor server missing isFutureTimestamp guard on archive filename"
-fi
-
-if [[ -f "$MONITOR_INDEX" ]] && grep -q 'parseIsoUtc' "$MONITOR_INDEX"; then
-  ok "History client parses dateIso as UTC via parseIsoUtc"
-else
-  fail "monitor index.html missing parseIsoUtc for History timestamps"
-fi
-
-SKILL_SRC="${SKILL_SRC:-$SKILL_SRC_DEFAULT}"
-if [[ -f "$SKILL_SRC" ]] && grep -q 'COMPLETED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"' "$SKILL_SRC"; then
-  ok "Completion mandates COMPLETED_AT via date -u (no rounded placeholders)"
-else
-  fail "SKILL.md missing COMPLETED_AT timestamp contract in Completion"
-fi
-
-if [[ -f "$MONITOR_SERVER" ]] && grep -q 'isDateOnlyArchiveFilename' "$MONITOR_SERVER"; then
-  ok "resolveHistoryDatetime skips date-only noon for bare registry task ids"
-else
-  fail "monitor server missing isDateOnlyArchiveFilename guard"
-fi
-
-if [[ -f "$MONITOR_INDEX" ]] && grep -q 'row.dateIso' "$MONITOR_INDEX"; then
-  ok "History client enrichHistoryRows trusts server dateIso when present"
-else
-  fail "History client missing dateIso-first display logic"
-fi
-
+echo "10. Completion + blocked-task rules"
+skill_has 'Self-check before marking complete' "Completion requires MANIFEST self-check"
+skill_has 'Top-level files_changed \(mandatory when non-empty\)' "Inline phase execution requires writing a top-level files_changed: line"
+skill_has 'Pre-archive files_changed self-check' "Completion has a pre-archive check that a top-level files_changed: line exists when any phase changed files"
+skill_has 'COMPLETED_AT="\$\(date -u \+%Y-%m-%dT%H:%M:%SZ\)"' "Completion mandates COMPLETED_AT via date -u (no rounded placeholders)"
 skill_has 'No duplicate registry rows' "Completion §1 warns against duplicate registry rows"
 skill_has 'project slug' "Completion §1 requires cross-project summaries include project slug"
-
-# ── 12. Tend session limit — runner fallback + monitor throttle ───────────────
-echo ""
-echo "12. Tend session limit — runner fallback + monitor throttle"
-
-if [[ -f "$RUN_JOB_SRC" ]] && grep -q 'run_with_fallback' "$RUN_JOB_SRC"; then
-  ok "run-job.sh falls back to alternate runner on session limit"
-else
-  fail "run-job.sh missing run_with_fallback"
-fi
-
-if [[ -f "$RUN_JOB_SRC" ]] && grep -q 'log_heartbeat' "$RUN_JOB_SRC" && grep -q 'both runners session-limited' "$RUN_JOB_SRC"; then
-  ok "run-job.sh logs both-runners session-limited to heartbeat"
-else
-  fail "run-job.sh missing heartbeat log for session limit deferral"
-fi
-
-if [[ -f "$RUN_JOB_SRC" ]] && grep -q 'classify_agent_result' "$RUN_JOB_SRC"; then
-  ok "run-job.sh classifies agent output (ok/session_limit/connection_lost)"
-else
-  fail "run-job.sh missing classify_agent_result"
-fi
-
-if [[ -f "$MONITOR_SERVER" ]] && grep -q 'tendThrottleHint' "$MONITOR_SERVER"; then
-  ok "monitor server detects tend session throttle from heartbeat"
-else
-  fail "monitor server missing tendThrottleHint"
-fi
-
-if [[ -f "$MONITOR_SERVER" ]] && grep -q 'throttled' "$MONITOR_SERVER"; then
-  ok "monitor launchd status can show throttled when session-limited"
-else
-  fail "monitor server missing throttled launchd status"
-fi
-
-if [[ -f "$MONITOR_INDEX" ]] && grep -q "throttled" "$MONITOR_INDEX"; then
-  ok "monitor UI styles throttled launchd badge"
-else
-  fail "monitor index.html missing throttled badge styling"
-fi
-
-if [[ -f "$MONITOR_SERVER" ]] && grep -q 'parseTendHealth' "$MONITOR_SERVER"; then
-  ok "monitor server parses tend execution health from heartbeat logs"
-else
-  fail "monitor server missing parseTendHealth"
-fi
-
-if [[ -f "$MONITOR_SERVER" ]] && grep -q '/api/tend-status' "$MONITOR_SERVER"; then
-  ok "monitor exposes GET /api/tend-status for tend health"
-else
-  fail "monitor server missing /api/tend-status route"
-fi
-
-if [[ -f "$MONITOR_INDEX" ]] && grep -q 'tend-health-banner' "$MONITOR_INDEX"; then
-  ok "monitor dashboard shows tend health attention banner"
-else
-  fail "monitor index.html missing tend-health-banner"
-fi
-
-if bash "$PROJECT_ROOT/.orchestrate/tests/test-run-job.sh" >/dev/null 2>&1; then
-  ok "test-run-job.sh suite passes (session limit fallback)"
-else
-  fail "test-run-job.sh failed — run .orchestrate/tests/test-run-job.sh"
-fi
-
-if [[ -f "$MONITOR_INDEX" ]] && grep -q 'renderRunnerStatus' "$MONITOR_INDEX"; then
-  ok "monitor header shows runner + Cursor IDE status"
-else
-  fail "monitor index.html missing renderRunnerStatus for runner/IDE badge"
-fi
-
-if [[ -f "$MONITOR_SERVER" ]] && grep -q '/api/agent-status' "$MONITOR_SERVER"; then
-  ok "monitor exposes /api/agent-status for runner + IDE"
-else
-  fail "monitor server missing /api/agent-status endpoint"
-fi
-
-if [[ -f "$MONITOR_SERVER" ]] && grep -q 'isCursorIdeRunning' "$MONITOR_SERVER"; then
-  ok "monitor checks Cursor IDE process (pgrep Cursor)"
-else
-  fail "monitor server missing isCursorIdeRunning"
-fi
-
-if [[ -f "$MONITOR_INDEX" ]] && grep -q 'fetchAgentStatus' "$MONITOR_INDEX" && grep -q 'id="runner-status"' "$MONITOR_INDEX"; then
-  ok "monitor header fetches runner + IDE status on refresh"
-else
-  fail "monitor index.html missing fetchAgentStatus or runner-status badge"
-fi
-
-if [[ -f "$MONITOR_INDEX" ]] && grep -q 'IDE ✓' "$MONITOR_INDEX" && grep -q 'IDE ✗' "$MONITOR_INDEX"; then
-  ok "monitor runner badge shows IDE up/down labels"
-else
-  fail "monitor index.html missing IDE ✓/✗ runner badge labels"
-fi
-
-# ── 13. Tend health surfacing + inbox processed_as guardrails ─────────────────
-echo ""
-echo "13. Tend health surfacing + inbox processed_as guardrails"
-
-if [[ -f "$MONITOR_SERVER" ]] && grep -q 'tendIssues' "$MONITOR_SERVER"; then
-  ok "monitor /api/tasks exposes attention.tendIssues"
-else
-  fail "monitor server missing tendIssues on /api/tasks"
-fi
-
-if [[ -f "$MONITOR_SERVER" ]] && grep -q 'isCompletedInboxFile' "$MONITOR_SERVER" && grep -q 'processed_as' "$MONITOR_SERVER"; then
-  ok "monitor excludes processed_as inbox stubs from /api/inbox"
-else
-  fail "monitor server missing processed_as inbox filtering"
-fi
-
-if [[ -f "$MONITOR_SERVER" ]] && grep -q 'syntax error near unexpected token' "$MONITOR_SERVER"; then
-  ok "monitor parseTendHealth detects run-job syntax errors"
-else
-  fail "monitor server missing syntax-error tend health pattern"
-fi
-
-if [[ -f "$RUN_JOB_SRC" ]] && grep -q 'bash -n.*BASH_SOURCE' "$RUN_JOB_SRC"; then
-  ok "run-job.sh self-validates syntax at startup (prevents launchd exit 512)"
-else
-  fail "run-job.sh missing startup syntax self-check"
-fi
-
-MONITOR_TEST="$HOME/apps/ai-toolbox/skills/task-orchestrate/monitor/tests/server.test.js"
-if [[ -f "$MONITOR_TEST" ]] && grep -q 'stale tend lock' "$MONITOR_TEST" && grep -q 'tendIssues when session limited' "$MONITOR_TEST"; then
-  ok "monitor server.test.js covers stale lock + tendIssues integration"
-else
-  fail "monitor server.test.js missing stale lock or tendIssues tests"
-fi
-
-# ── 14. History timestamps + stale inbox dashboard guardrails ───────────────────
-echo ""
-echo "14. History timestamps + stale inbox dashboard guardrails"
-
-if [[ -f "$MONITOR_SERVER" ]] && grep -q 'last_activity is when the task finished' "$MONITOR_SERVER"; then
-  ok "resolveHistoryDatetime prefers last_activity before archive filename timestamp"
-else
-  fail "resolveHistoryDatetime missing last_activity-before-filename-ts fix"
-fi
-
-if [[ -f "$SKILL_SRC" ]] && grep -q 'COMPLETED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"' "$SKILL_SRC"; then
-  ok "Completion mandates COMPLETED_AT via date -u (no rounded placeholders)"
-else
-  fail "SKILL.md missing COMPLETED_AT timestamp contract in Completion"
-fi
-
-if [[ -f "$MONITOR_SERVER" ]] && grep -q "path.join(inboxDir, 'processed', path.basename(filename))" "$MONITOR_SERVER"; then
-  ok "monitor hides inbox root files duplicated in processed/"
-else
-  fail "monitor server missing processed/ duplicate basename filter"
-fi
-
-if [[ -f "$PROJECT_ROOT/scripts/backfill-registry-last-activity.js" ]]; then
-  ok "backfill-registry-last-activity.js exists"
-else
-  fail "scripts/backfill-registry-last-activity.js missing"
-fi
-
-# Resolve a node binary robustly: PATH first, then common install locations. The
-# tend/launchd environment runs with a minimal PATH (/usr/bin:/bin:/usr/sbin:/sbin)
-# that omits ~/.local/bin, so `command -v node` failed there and this check reported
-# a bogus exit-127 "failure" even though the test itself is green. Node genuinely
-# absent = documented skip (counts as ok), never a hard fail.
-NODE_BIN=""
-if command -v node >/dev/null 2>&1; then
-  NODE_BIN="$(command -v node)"
-else
-  for _cand in "$HOME/.local/bin/node" /usr/local/bin/node /opt/homebrew/bin/node; do
-    [[ -x "$_cand" ]] && { NODE_BIN="$_cand"; break; }
-  done
-fi
-if [[ -z "$NODE_BIN" ]]; then
-  ok "backfill-registry-last-activity tests skipped — node unavailable in this environment (documented)"
-elif "$NODE_BIN" --test "$PROJECT_ROOT/scripts/backfill-registry-last-activity.test.js" >/dev/null 2>&1; then
-  ok "backfill-registry-last-activity tests pass"
-else
-  fail "backfill-registry-last-activity.test.js failed"
-fi
-
-if [[ -f "$MONITOR_TEST" ]] && grep -q 'prefers registry last_activity over batch archive filename' "$MONITOR_TEST"; then
-  ok "monitor server.test.js covers batch archive vs last_activity History dateIso"
-else
-  fail "monitor server.test.js missing batch archive History dateIso test"
-fi
-
-if [[ -f "$SKILL_SRC" ]] && grep -q 'cleanup-stale-inbox.sh' "$SKILL_SRC"; then
-  ok "T-1 documents cleanup-stale-inbox.sh stale inbox auto-cleanup"
-else
-  fail "SKILL.md missing cleanup-stale-inbox.sh in T-1 pre-flight"
-fi
-
-if [[ -x "$PROJECT_ROOT/.orchestrate/bin/cleanup-stale-inbox.sh" ]]; then
-  ok "cleanup-stale-inbox.sh installed and executable"
-else
-  fail ".orchestrate/bin/cleanup-stale-inbox.sh missing or not executable"
-fi
-
-if [[ -f "$MONITOR_SERVER" ]] && grep -q 'extractInboxTaskIds' "$MONITOR_SERVER" && grep -q 'completeTaskIds' "$MONITOR_SERVER"; then
-  ok "monitor isCompletedInboxFile filters registry-complete task IDs"
-else
-  fail "monitor server missing registry-complete inbox filter"
-fi
-
-if [[ -f "$MONITOR_TEST" ]] && grep -q 'registry-complete task ID must not appear' "$MONITOR_TEST"; then
-  ok "monitor server.test.js covers registry-complete inbox filter"
-else
-  fail "monitor server.test.js missing registry-complete inbox test"
-fi
-
-if [[ -f "$MONITOR_TEST" ]] && grep -q 'registry-complete task ID must not appear' "$MONITOR_TEST"; then
-  ok "monitor server.test.js covers registry-complete inbox filter"
-else
-  fail "monitor server.test.js missing registry-complete inbox test"
-fi
-
-# ── 12. BC0E blocked-task handling (first-pass + requeue) ─────────────────────
-echo ""
-echo "12. BC0E blocked-task handling"
-
-skill_has 'First-Pass Auto-Resolution Check' "SKILL.md documents first-pass auto-resolution before needs_human"
-skill_has 'requeue-unblocked' "SKILL.md documents requeue-unblocked.sh preflight"
 skill_has 'needs:' "SKILL.md documents structured needs/why/to_clear human ask"
-
-for script in first-pass-auto-resolve.sh requeue-unblocked.sh; do
-  if [[ -f "$PROJECT_ROOT/.orchestrate/bin/$script" ]]; then
-    ok ".orchestrate/bin/$script exists"
-    if bash -n "$PROJECT_ROOT/.orchestrate/bin/$script" 2>/dev/null; then
-      ok "bash -n $script clean"
-    else
-      fail "bash -n $script syntax error"
-    fi
-  else
-    fail ".orchestrate/bin/$script missing"
-  fi
-done
-
-if grep -q 'requeue-unblocked.sh' "$PROJECT_ROOT/.orchestrate/bin/run-job.sh" 2>/dev/null; then
-  ok "run-job.sh invokes requeue-unblocked.sh in tend preflight"
-else
-  fail "run-job.sh missing requeue-unblocked.sh preflight call"
-fi
-
-# Fixture: first-pass C2 on deferral language (non-EXTERNAL task)
-FP_FIXTURE="$(mktemp -d)"
-mkdir -p "$FP_FIXTURE/.orchestrate/tasks"
-cat > "$FP_FIXTURE/.orchestrate/tasks/fixture-defer.md" << 'EOF'
-id: fixture-defer
-mode: auto
-blockers: deferred to platform team — not a blocker for this task
-EOF
-if bash "$PROJECT_ROOT/.orchestrate/bin/first-pass-auto-resolve.sh" "$FP_FIXTURE" fixture-defer 2>/dev/null | grep -q 'C2'; then
-  ok "first-pass-auto-resolve C2 fixture resolves deferral language"
-else
-  fail "first-pass-auto-resolve C2 fixture did not resolve"
-fi
-rm -rf "$FP_FIXTURE"
-
-# ── Mandatory self-resolution before needs_human (0AD6) ─────────────────────────
-skill_has 'MANDATORY before writing' "SKILL.md mandates self-resolution before needs_human (first-pass)"
-skill_has 'MANDATORY — T-4' "SKILL.md mandates self-resolution on T-4 second-pass branch"
 skill_has 'Human-Only Block Classifier' "SKILL.md defines the Human-Only Block Classifier"
 skill_has 'NOT valid blockers' "SKILL.md enumerates NOT-valid (locally-executable) blockers"
 skill_has 'cross.?project file write' "SKILL.md names cross-project write as not-a-block"
 skill_has 'reversible settings/config write' "SKILL.md names reversible config write as not-a-block"
-
-# Regression fixtures: 59FA-like (cross-project write) and 1EC4-like (settings.json write)
-# must NOT be classified needs_human — first-pass C6 resolves them.
-SR_FIXTURE="$(mktemp -d)"
-mkdir -p "$SR_FIXTURE/.orchestrate/tasks"
-cat > "$SR_FIXTURE/.orchestrate/tasks/sr-59fa.md" << 'EOF'
-id: sr-59fa
-mode: auto
-### Phase 2
-status: x failed
-blockers: blocked — cross-project write to INDEX.md not allowed under go-auto
-EOF
-cat > "$SR_FIXTURE/.orchestrate/tasks/sr-1ec4.md" << 'EOF'
-id: sr-1ec4
-mode: auto
-### Phase 1
-status: x failed
-blockers: settings.json write hard-gated under go-auto
-EOF
-cat > "$SR_FIXTURE/.orchestrate/tasks/sr-kube.md" << 'EOF'
-id: sr-kube
-mode: auto
-blocked_on: EXTERNAL
-### Phase 4
-status: x failed
-blockers: requires live kubectl apply + load-ramp; no kubectl in env
-EOF
-cat > "$SR_FIXTURE/.orchestrate/tasks/sr-cred.md" << 'EOF'
-id: sr-cred
-mode: auto
-### Phase 1
-status: x failed
-blockers: needs missing credential / human approval to access prod secret
-EOF
-
-FPS="$PROJECT_ROOT/.orchestrate/bin/first-pass-auto-resolve.sh"
-if bash "$FPS" "$SR_FIXTURE" sr-59fa 2>/dev/null | grep -q 'C6'; then
-  ok "first-pass C6: 59FA-like cross-project write is self-resolvable (not needs_human)"
-else
-  fail "first-pass C6: 59FA-like cross-project write was NOT auto-resolved"
-fi
-if bash "$FPS" "$SR_FIXTURE" sr-1ec4 2>/dev/null | grep -q 'C6'; then
-  ok "first-pass C6: 1EC4-like settings.json write is self-resolvable (not needs_human)"
-else
-  fail "first-pass C6: 1EC4-like settings.json write was NOT auto-resolved"
-fi
-if bash "$FPS" "$SR_FIXTURE" sr-kube >/dev/null 2>&1; then
-  fail "first-pass C6: genuine EXTERNAL kubectl block was wrongly auto-resolved"
-else
-  ok "first-pass: genuine EXTERNAL kubectl block stays blocked (exit 1)"
-fi
-if bash "$FPS" "$SR_FIXTURE" sr-cred >/dev/null 2>&1; then
-  fail "first-pass C6: genuine credential/human block was wrongly auto-resolved"
-else
-  ok "first-pass: genuine credential/human block stays blocked (exit 1)"
-fi
-rm -rf "$SR_FIXTURE"
-
-# ── 15. Bypass — park blocked tasks until unblocked ─────────────────────────────
-echo ""
-echo "15. Bypass — park blocked tasks until unblocked"
-
 skill_has 'bypassed_at:' "SKILL.md documents the bypassed_at park marker"
-skill_has 'Bypass — park blocked tasks' "SKILL.md has the Bypass section"
 skill_has 'Cancelled vs failed' "SKILL.md documents cancelled-vs-failed distinction"
 skill_has 'cancelled_at:' "SKILL.md documents cancelled_at: cancel marker"
-
-BYP_BIN="$PROJECT_ROOT/.orchestrate/bin"
-if [[ -f "$BYP_BIN/tend-need-action.sh" && -f "$BYP_BIN/requeue-unblocked.sh" ]]; then
-  BYP_TMP=$(mktemp -d "${TMPDIR:-/tmp}/orch-bypass.XXXXXX")
-  mkdir -p "$BYP_TMP/.orchestrate/tasks" "$BYP_TMP/.orchestrate/logs" "$BYP_TMP/reports"
-  cat > "$BYP_TMP/.orchestrate/project.md" <<'PROJEOF'
-# Orchestrate — test
-## Task Registry
-| ID | summary | mode | current_phase | status | last_activity |
-|----|---------|------|---------------|--------|---------------|
-| 20990101-inbox-PARK | parked external block | auto | 1 | needs_human | 2099-01-01T00:00:00Z |
-| 20990101-inbox-NEW0 | not yet evaluated | auto | 1 | needs_human | 2099-01-01T00:00:00Z |
-PROJEOF
-  printf 'id: 20990101-inbox-PARK\nstatus: needs_human\nbypassed_at: 2099-01-01T00:05:00Z\nbypass_reason: external dep\n### Phase 1\nstatus: x failed\n' > "$BYP_TMP/.orchestrate/tasks/20990101-inbox-PARK.md"
-  printf 'id: 20990101-inbox-NEW0\nstatus: needs_human\n### Phase 1\nstatus: x failed\n' > "$BYP_TMP/.orchestrate/tasks/20990101-inbox-NEW0.md"
-
-  NHA="$(bash "$BYP_BIN/tend-need-action.sh" "$BYP_TMP" 2>/dev/null | grep '^NEEDS_HUMAN_ACTIONABLE=' | cut -d= -f2 || true)"
-  if [[ "$NHA" == "1" ]]; then
-    ok "tend-need-action.sh skips bypassed_at task (only un-parked counted)"
-  else
-    fail "tend-need-action.sh bypass skip — expected NEEDS_HUMAN_ACTIONABLE=1, got '$NHA'"
-  fi
-
-  # AC#1 'at most once': a needs_human task with NO bypassed_at / NO human_resolution
-  # is actionable for EXACTLY ONE pass; once the agent writes bypassed_at: it stops
-  # counting. Isolate NEW0 in its own registry so the count is unambiguous.
-  cat > "$BYP_TMP/.orchestrate/project.md" <<'PROJEOF'
-# Orchestrate — test
-## Task Registry
-| ID | summary | mode | current_phase | status | last_activity |
-|----|---------|------|---------------|--------|---------------|
-| 20990101-inbox-NEW0 | not yet evaluated | auto | 1 | needs_human | 2099-01-01T00:00:00Z |
-PROJEOF
-  NHA_BEFORE="$(bash "$BYP_BIN/tend-need-action.sh" "$BYP_TMP" 2>/dev/null | grep '^NEEDS_HUMAN_ACTIONABLE=' | cut -d= -f2 || true)"
-  printf 'id: 20990101-inbox-NEW0\nstatus: needs_human\nbypassed_at: 2099-01-01T00:05:00Z\nbypass_reason: external dep\n### Phase 1\nstatus: x failed\n' > "$BYP_TMP/.orchestrate/tasks/20990101-inbox-NEW0.md"
-  NHA_AFTER="$(bash "$BYP_BIN/tend-need-action.sh" "$BYP_TMP" 2>/dev/null | grep '^NEEDS_HUMAN_ACTIONABLE=' | cut -d= -f2 || true)"
-  if [[ "$NHA_BEFORE" == "1" && "$NHA_AFTER" == "0" ]]; then
-    ok "tend-need-action.sh evaluates a needs_human task at most once (actionable→parked)"
-  else
-    fail "at-most-once eval — expected before=1 after=0, got before='$NHA_BEFORE' after='$NHA_AFTER'"
-  fi
-
-  # AC#2: two consecutive runs on a bypassed-only registry both return NEED_ACTION=0.
-  cat > "$BYP_TMP/.orchestrate/project.md" <<'PROJEOF'
-# Orchestrate — test
-## Task Registry
-| ID | summary | mode | current_phase | status | last_activity |
-|----|---------|------|---------------|--------|---------------|
-| 20990101-inbox-PARK | parked external block | auto | 1 | needs_human | 2099-01-01T00:00:00Z |
-PROJEOF
-  printf 'id: 20990101-inbox-PARK\nstatus: needs_human\nbypassed_at: 2099-01-01T00:05:00Z\nbypass_reason: external dep\n### Phase 1\nstatus: x failed\n' > "$BYP_TMP/.orchestrate/tasks/20990101-inbox-PARK.md"
-  bash "$BYP_BIN/tend-need-action.sh" "$BYP_TMP" >/dev/null 2>&1; RUN1=$?
-  bash "$BYP_BIN/tend-need-action.sh" "$BYP_TMP" >/dev/null 2>&1; RUN2=$?
-  if [[ "$RUN1" -eq 0 && "$RUN2" -eq 0 ]]; then
-    ok "tend-need-action.sh stays NEED_ACTION=0 across two consecutive runs on a bypassed task"
-  else
-    fail "two-run idempotence — expected exit 0/0, got '$RUN1'/'$RUN2'"
-  fi
-
-  # AC#4: a `failed` task carrying bypassed_at stays non-actionable (no regression).
-  cat > "$BYP_TMP/.orchestrate/project.md" <<'PROJEOF'
-# Orchestrate — test
-## Task Registry
-| ID | summary | mode | current_phase | status | last_activity |
-|----|---------|------|---------------|--------|---------------|
-| 20990101-inbox-FAIL | hard failed | auto | 1 | failed | 2099-01-01T00:00:00Z |
-PROJEOF
-  printf 'id: 20990101-inbox-FAIL\nstatus: failed\nbypassed_at: 2099-01-01T00:05:00Z\nbypass_reason: hard fail\n### Phase 1\nstatus: x failed\n' > "$BYP_TMP/.orchestrate/tasks/20990101-inbox-FAIL.md"
-  bash "$BYP_BIN/tend-need-action.sh" "$BYP_TMP" >/dev/null 2>&1; RUNF=$?
-  if [[ "$RUNF" -eq 0 ]]; then
-    ok "tend-need-action.sh keeps a failed+bypassed task non-actionable (no regression)"
-  else
-    fail "failed-task bypass regression — expected exit 0, got '$RUNF'"
-  fi
-
-  # AC: dashboard-cancelled task (failed + cancelled_at:) is terminal/non-actionable.
-  cat > "$BYP_TMP/.orchestrate/project.md" <<'PROJEOF'
-# Orchestrate — test
-## Task Registry
-| ID | summary | mode | current_phase | status | last_activity |
-|----|---------|------|---------------|--------|---------------|
-| 20990101-inbox-CAN | deliberately cancelled | gated | 0 | failed | 2099-01-01T00:00:00Z |
-PROJEOF
-  printf 'cancelled_at: 2099-01-01T00:05:00Z\ncancel_reason: no longer needed\nid: 20990101-inbox-CAN\n' > "$BYP_TMP/.orchestrate/tasks/20990101-inbox-CAN.md"
-  bash "$BYP_BIN/tend-need-action.sh" "$BYP_TMP" >/dev/null 2>&1; RUNC=$?
-  if [[ "$RUNC" -eq 0 ]]; then
-    ok "tend-need-action.sh keeps a failed+cancelled_at task non-actionable (NEED_ACTION=0)"
-  else
-    fail "cancelled-task regression — expected exit 0, got '$RUNC'"
-  fi
-
-  # Restore the PARK fixture for the unblock assertion below.
-  cat > "$BYP_TMP/.orchestrate/project.md" <<'PROJEOF'
-# Orchestrate — test
-## Task Registry
-| ID | summary | mode | current_phase | status | last_activity |
-|----|---------|------|---------------|--------|---------------|
-| 20990101-inbox-PARK | parked external block | auto | 1 | needs_human | 2099-01-01T00:00:00Z |
-PROJEOF
-
-  printf '**Status:** ✅ CONFIRMED\n' > "$BYP_TMP/reports/decision.md"
-  printf 'id: 20990101-inbox-PARK\nstatus: needs_human\nrequeue_when_exists: %s/reports/decision.md\nbypassed_at: 2099-01-01T00:05:00Z\nbypass_reason: external dep\n### Phase 1\nstatus: x failed\n' "$BYP_TMP" > "$BYP_TMP/.orchestrate/tasks/20990101-inbox-PARK.md"
-  bash "$BYP_BIN/requeue-unblocked.sh" "$BYP_TMP" >/dev/null 2>&1 || true
-  if ! grep -qE '^(bypassed_at|bypass_reason):' "$BYP_TMP/.orchestrate/tasks/20990101-inbox-PARK.md" \
-     && grep -qE '\| 20990101-inbox-PARK \|.*\| pending \|' "$BYP_TMP/.orchestrate/project.md"; then
-    ok "requeue-unblocked.sh clears bypass marker and sets pending"
-  else
-    fail "requeue-unblocked.sh did not clear marker / set pending"
-  fi
-  rm -rf "$BYP_TMP"
-else
-  fail "bypass bin scripts not found under $BYP_BIN"
-fi
-
-# ── 16. DEP-SCAN-IMPL — enqueue-time live-overlap scan (20260801-inbox-70BD) ──
-echo ""
-echo "16. Inbox Mode step 3a — live control plane scan"
-
-skill_has 'Scan the live control plane for overlapping work — same 3 sources and 3 heuristics as' \
-  "Plain-text structuring step 5/3a mirrors task-breakdown's scan (same sources/heuristics, no second heuristic set)"
-skill_has 'task-breakdown` Step 1b' \
-  "step 3a explicitly cites task-breakdown Step 1b rather than reinventing"
-skill_has 'Heuristic 1 \(explicit' \
-  "step 3a classifies heuristic 1 (explicit ID/title) as the hard-dependency candidate"
-skill_has 'heuristic 2 \(Target-path overlap\) and heuristic 3 \(shared resource keywords\) are soft conflicts only' \
-  "step 3a classifies heuristics 2/3 as soft conflicts only"
-skill_has 'A hard match adds a `blocked_by_ticket:` header to the structured preview' \
-  "step 3a wires a hard match into blocked_by_ticket: on the structured preview"
-skill_has '⚠ Live overlap <ID/file> \(<status>, <heuristic>\)' \
-  "step 3a appends a soft match as a ⚠ Live overlap note, never wired into blocked_by_ticket:"
-skill_has 'Optional overlap annotation \(nice-to-have, not required\)' \
-  "Scan and display documents the optional overlap annotation and its disposition (included, not required)"
 
 # ── Summary ───────────────────────────────────────────────────────────────────
 echo ""
