@@ -1,7 +1,7 @@
 ---
 name: task-workflow
 description: Turn a reusable workflow template into a task-orchestrate task plan, so a recurring kind of task (a deck, a design doc, a report) needs only a one-line prompt. A template lists the steps once, for example "spec, then slides, then agent review, then human review, then agent review until no comments", together with the task's goal and rules. This skill fills in the inputs and writes the `.orchestrate/tasks/{ID}.md` plan that task-orchestrate runs and tracks. It also creates a new template from a prompt and updates existing ones. Use whenever the user says "create a workflow for", "use the <name> workflow", "start a <deck/doc/report> workflow", "plan this from the <name> template", "save this as a workflow template", "update the <name> template", or describes a repeatable sequence of work, review and approval steps. Do NOT use it for a Workflow tool script that fans out many agents (workflow-authoring), or for a one-off job with no reusable shape (task-breakdown). Running the plan is task-orchestrate's job ("/orch resume", "go").
-version: 4.2.0
+version: 4.3.0
 ---
 
 # task-workflow
@@ -56,6 +56,9 @@ reads: spec
 review: <what the owner is asked>
 ```
 
+A `human` step never stops a run. It asks either for a review of finished work (answered in the end review) or
+for an approval or spend cap needed before work happens (asked at Preflight, before the go).
+
 `{name}` stands for an input. `{slug}` is always there: it is the short kebab-case name of the task.
 Steps run in the order written. Refer to a step by its id, never by its number.
 
@@ -74,19 +77,23 @@ executor from the file count, because one file can be a whole deck. **Descriptio
   - Each round is logged in this task file under `## Review Log` → `### <id> round K`. Each comment is tagged [must] or [should], with how it was fixed or why it was declined.
 - **Description**, written out in full:
   - Each round, dispatch one fresh `Agent` (`general-purpose`, `model: "sonnet"`, read-only) and give it only the files in `reads` (absolute paths) and the `review` questions.
-  - `<id> comments` in `reads` means that step's comment list from `## Owner Gate` or `## Review Log`, copied word for word.
+  - `<id> comments` in `reads` means that step's comment list from `## Owner Gate` or `## Review Log`, copied word for word. If that step's end-review answer is not there yet, leave it out; an owner comment later re-runs this phase with it.
   - Never pass this task file, earlier rounds or your own summary. They anchor the reviewer.
   - Fix the comments, log them, and start the next round with a new agent.
   - Earlier rounds keep the rule: fix the comments, log them, and start a fresh round. Also close the phase ✅ when max_rounds is reached and the final round's comments are all accuracy-only (all fixed and logged under `## Review Log`); a round with zero comments closes it as before.
   - An accuracy-only fix is a change that makes the file match a named source file, quotes that source in its log line, and adds no claim or number that is not in that source. With no source, it is not accuracy-only: handle it as an ordinary comment, and a leftover goes to `needs:`.
   - Any other leftover at the round limit: fix what you can, log it, and stop the phase ❌. Use `needs:` owner decision, `why:` review round limit reached, `to_clear:` "one more round" or "accept as is". A comment that disputes a meaning or claim is never accuracy-only: it always goes to `needs:`.
 
-**`human` step** becomes `### Phase N: <ID> — <title> [inline · owner gate]`, with these acceptance criteria:
-- The owner was shown <reads, absolute paths> and asked: <review>. The phase is parked, and its `review:` question is asked in the end review, not mid-run, with `AskUserQuestion`; you start the question with `[owner-gate]`, so the gate hook lets it through. Their answer is recorded word for word, with the date, under `## Owner Gate` → `### <id>`.
-- Every owner comment is fixed and logged there. The owner saw the result again and said an explicit yes. "go", "resume" or "continue" is not a yes.
+**`human` step** becomes `### Phase N: <ID> — <title> [inline · owner gate]`. It never stops or parks the run (task-orchestrate's **Template human steps**). Pick the acceptance criteria by what it asks:
+- **Review of finished work** (comments on, or approval of, something already made):
+  - One line `review: <review> | phase <n> | reads: <absolute paths>` is under `## Review at end`; the phase is then complete and its dependents run.
+  - Note in **Description**: its `review:` question is asked in the end review, not mid-run, with `AskUserQuestion`, the question starting `[owner-gate]`. The answer is recorded word for word, with the date, under `## Owner Gate` → `### <id>`; a change the owner asks for re-runs the affected phases. "go", "resume" or "continue" is not an answer.
+  - A later step that acts only on that answer (install, push) is parked with `needs: owner answer to <id>` until it is given.
+- **Approval or spend question** (needed before work happens):
+  - The answer is recorded under `## Preflight`, asked before the go, and the manifest names the spend cap and gated actions it allows. The phase completes from that record; spend over the cap, or an action outside the manifest, parks the phase that would do it.
 
 **Always add these two phases last.** They are copied from task-breakdown's format:
-- `Test & Verify [inline · execution]`, depending on the last step. Its acceptance criteria: every declared output exists; every review phase's last round met that phase's own closing rule (zero comments for `until: no comments`, no [must] comments otherwise), or, when max_rounds was reached, had only accuracy-only comments that were all fixed and logged under Review Log; `## Owner Gate` holds a yes for every human step; no file changed outside the outputs, this task file and `project.md`.
+- `Test & Verify [inline · execution]`, depending on the last step. Its acceptance criteria: every declared output exists; every review phase's last round met that phase's own closing rule (zero comments for `until: no comments`, no [must] comments otherwise), or, when max_rounds was reached, had only accuracy-only comments that were all fixed and logged under Review Log; every review of finished work has its line under `## Review at end` or its answer under `## Owner Gate`, and every approval or spend question has its answer under `## Preflight`; no file changed outside the outputs, this task file and `project.md`.
 - `Completion [inline · ceremony]` with its four unchecked boxes:
   - `- [ ] §6b-direct review complete (verdict: PASS | PARTIAL | FAIL)`
   - `- [ ] §6d wiki ingestion (page: ___ | not persisted: reason)`
@@ -113,7 +120,8 @@ executor from the file count, because one file can be a whole deck. **Descriptio
    A change for this task only goes in the plan, not the template.
 4. **Write the plan** with the mapping above. `{ID}` = UTC `YYYYMMDD-HHMMSS`. Append
    `| {ID} | <summary> | <mode> | 1 | awaiting_go | <UTC timestamp> |` to `## Task Registry` in `project.md`,
-   matching the existing columns exactly.
+   matching the existing columns exactly. Then run task-orchestrate's **Preflight** on it: ask the approval and
+   spend questions of its `human` steps and any other critical question, and write `## Preflight` into the plan.
 5. **Stop at the go-gate.** Print the phase table and this text, then stop:
    ```
    Task plan {ID} written from template <name>@<version> to .orchestrate/tasks/{ID}.md and registered in

@@ -1,7 +1,7 @@
 ---
 name: skill
-version: 4
-description: Create a new skill from a brief - draft, test with fresh agents, an agent review, your approval, a final review of at least two rounds, then install and publish
+version: 5
+description: Create a new skill from a brief - draft, test with fresh agents, an agent review, a final review of at least two rounds, then install and publish as you answer in the one end review
 inputs: skill_name, brief, reference, output_dir, max_lines
 mode: gated
 ---
@@ -16,7 +16,7 @@ A new skill {skill_name}, written from {brief} with {reference} as its reference
 - Scratch files go under @@HOME@@/apps/ai-console/tmp/, never the system temp folder.
 - The skill source holds `@@`-wrapped placeholders for this machine's paths, so tests and reviews use a filled copy at {output_dir}/filled. Whoever changes the skill source refreshes it right after with @@HOME@@/apps/ai-toolbox/fill.sh <skill folder> {output_dir}/filled. Reviewers only read it and never run commands.
 - Never edit the reference material: report findings only.
-- Install, add the CLAUDE.md pointer line, commit, push and merge are separate yes/no answers in human-review. Act on each only if it got a yes.
+- Install, add the CLAUDE.md pointer line, commit, push and merge are separate yes/no answers in human-review. They are asked in the end review. Act on each only if it got a yes; with no answer yet, park the step with `needs: owner answer to human-review`.
 - Optional step field `manifest:` = the gated actions the step may take, by exact name (pushed branch, download, port, spend cap, deleted or overwritten path, spec file updated); omit it when there are none.
 - Every gated action a step may take is listed in that step's `manifest:`; the plan's `## Manifest` collects them and the one "go" approves it; outside the manifest the phase is parked and the owner is asked once, when nothing else can run. A conditional manifest item keeps its condition; the manifest records that the go covers it.
 - Never commit on main. Stage files by name. No compound shell commands.
@@ -25,7 +25,7 @@ A new skill {skill_name}, written from {brief} with {reference} as its reference
 ## Steps
 
 ### brief [agent]
-do: Read the brief and the reference material in full. Check that {skill_name} clashes with no installed skill (look in @@HOME@@/.claude/skills/ and @@HOME@@/apps/ai-toolbox/skills/). Ask only what the sources cannot answer: at most 5 questions, one at a time, each with a recommendation (the ask-one-by-one skill). Write the brief: purpose, trigger phrases, "do not use for" cases, inputs, steps, safety rules, the tests (see tests), and the line limit.
+do: Read the brief and the reference material in full. Check that {skill_name} clashes with no installed skill (look in @@HOME@@/.claude/skills/ and @@HOME@@/apps/ai-toolbox/skills/). Questions the sources cannot answer are asked at Preflight, before the go: at most 5, one at a time, each with a recommendation (the ask-one-by-one skill). After the go, decide a non-critical one as a `decided:` line. Write the brief: purpose, trigger phrases, "do not use for" cases, inputs, steps, safety rules, the tests (see tests), and the line limit.
 outputs: {output_dir}/{slug}.brief.md
 done when: Every item of the brief is filled in and the name clashes with no installed skill.
 
@@ -49,7 +49,7 @@ max_rounds: 3
 
 ### human-review [human]
 reads: draft, tests
-review: Comments on the steps, the wording and the limits? Four separate yes or no answers: install the skill into @@HOME@@/.claude/skills/? Add a pointer line to the project CLAUDE.md? Commit and push to ai-toolbox on a branch? Merge to main?
+review: Asked in the end review. Comments on the steps, the wording and the limits? Four separate yes or no answers: install the skill into @@HOME@@/.claude/skills/? Add a pointer line to the project CLAUDE.md? Commit and push to ai-toolbox on a branch? Merge to main?
 
 ### final-review [agent-review]
 reads: draft, human-review comments
@@ -59,13 +59,13 @@ until: no comments
 max_rounds: 4
 
 ### install [agent]
-do: Act only if human-review said yes to installing. If the target folder @@HOME@@/.claude/skills/{skill_name} already exists, park the phase with `needs: owner approval to overwrite`, unless the action is in the manifest; after a yes (or when the manifest covers it), move the old folder to @@HOME@@/apps/ai-console/tmp/skill-backups/{skill_name}-<UTC date> (outside the skills folder, so it is not loaded as a second skill). Install with @@HOME@@/apps/ai-toolbox/fill.sh <skill folder> @@HOME@@/.claude/skills/{skill_name}: it copies the folder without __pycache__ and old SKILL-v*.md files, with every file filled in. Do not run the full ai-toolbox sync.sh. Run the self-test from the installed copy. Add the CLAUDE.md pointer line only if human-review said yes, and back CLAUDE.md up first.
+do: With no human-review answer yet, park with `needs: owner answer to human-review`. Act only if human-review said yes to installing. If the target folder @@HOME@@/.claude/skills/{skill_name} already exists, park the phase with `needs: owner approval to overwrite`, unless the action is in the manifest; after a yes (or when the manifest covers it), move the old folder to @@HOME@@/apps/ai-console/tmp/skill-backups/{skill_name}-<UTC date> (outside the skills folder, so it is not loaded as a second skill). Install with @@HOME@@/apps/ai-toolbox/fill.sh <skill folder> @@HOME@@/.claude/skills/{skill_name}: it copies the folder without __pycache__ and old SKILL-v*.md files, with every file filled in. Do not run the full ai-toolbox sync.sh. Run the self-test from the installed copy. Add the CLAUDE.md pointer line only if human-review said yes, and back CLAUDE.md up first.
 manifest: overwrite @@HOME@@/.claude/skills/{skill_name} (only if it exists and human-review said yes to installing), mv @@HOME@@/.claude/skills/{skill_name} to @@HOME@@/apps/ai-console/tmp/skill-backups/{skill_name}-<UTC date> (only if it exists and human-review said yes to installing), overwrite @@HOME@@/.claude/CLAUDE.md (only if human-review said yes to the pointer line)
 outputs: @@HOME@@/.claude/skills/{skill_name}/, and @@HOME@@/apps/ai-console/tmp/skill-backups/{skill_name}-<UTC date>/ when an old folder was moved
 done when: The self-test passes from the installed copy, or human-review said not to install.
 
 ### publish [agent]
-do: Act only if human-review said yes to committing and pushing. In @@HOME@@/apps/ai-toolbox create the branch feat/{skill_name} from main. Stage only the skill's real files by name (not __pycache__, old SKILL-v*.md files or other untracked files). ai-toolbox is public: run @@HOME@@/apps/ai-toolbox/leak-check.sh @@HOME@@/apps/ai-toolbox/skills/{skill_name} and stop if it finds this machine's real values: replace them with the placeholders, stage those files again, refresh the filled copy, and rerun leak-check until it says clean. Commit only after a clean run on what is staged. Commit with the attribution lines of the session, then push the branch to origin. Merge into main and push main only if human-review said yes to merging.
+do: With no human-review answer yet, park with `needs: owner answer to human-review`. Act only if human-review said yes to committing and pushing. In @@HOME@@/apps/ai-toolbox create the branch feat/{skill_name} from main. Stage only the skill's real files by name (not __pycache__, old SKILL-v*.md files or other untracked files). ai-toolbox is public: run @@HOME@@/apps/ai-toolbox/leak-check.sh @@HOME@@/apps/ai-toolbox/skills/{skill_name} and stop if it finds this machine's real values: replace them with the placeholders, stage those files again, refresh the filled copy, and rerun leak-check until it says clean. Commit only after a clean run on what is staged. Commit with the attribution lines of the session, then push the branch to origin. Merge into main and push main only if human-review said yes to merging.
 manifest: push feat/{skill_name} (only if human-review said yes to committing and pushing), push main (only if human-review said yes to merging)
 outputs: branch feat/{skill_name} on origin
 done when: The branch is pushed (and main too, if approved), or human-review said not to publish.

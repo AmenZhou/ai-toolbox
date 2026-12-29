@@ -1,7 +1,7 @@
 ---
 name: feature
-version: 5
-description: Build a feature of a project with specs first - new worktree branch, specs updated with the sdd skill, an agent review of the specs, a spend gate, implementation, two rounds of code review and fixes, a fresh verification, a play-test of the finished build, then commit and push the branch
+version: 6
+description: Build a feature of a project with specs first - new worktree branch, specs updated with the sdd skill, an agent review of the specs, a spend cap approved by the go, implementation, two rounds of code review and fixes, a fresh verification, a play-test of the finished build, then commit and push the branch
 inputs: repo, feature, spec_dir, test_command, base_branch, push, playtest
 mode: gated
 ---
@@ -12,7 +12,8 @@ mode: gated
      v2 (2026-11-26, owner): commit and push the branch at the end; mode gated because the last step pushes.
      v3 (2026-11-26, owner, from a review of past task plans): base_branch input; spec review limited to what this task changes and ends at no [must]; spend-gate step; optional specs and push; fresh verify step before push.
      playtest = the project's play-test command (for example a robot that plays the app); "none" skips the step.
-     v4 (2026-12-06, owner): play-test step after verify: run the project's play-test on the finished build and fix what it finds. -->
+     v4 (2026-12-06, owner): play-test step after verify: run the project's play-test on the finished build and fix what it finds.
+     v6 (2026-12-29, owner: "Up front or at end"): the spend question is asked before the go and the go approves the cap. -->
 
 ## Goal
 {feature} is built in {repo} on its own branch, feature/{slug}, in a new worktree made from {base_branch}, and the branch is pushed to origin if {push} is yes. The specs in {spec_dir} describe it first (unless it is "none"). The code passes {test_command}, two rounds of code review and a fresh verification, with every finding fixed or declined with a reason, and, unless {playtest} is "none", the play-test runs clean on the final commit.
@@ -21,7 +22,7 @@ mode: gated
 - Work only in the new worktree; never edit the main checkout of {repo}.
 - Commit only on feature/{slug}. Push only feature/{slug}, only in the last step, and only if {push} is yes. Never merge, push main, open a merge request or post review comments: the owner does that.
 - If {spec_dir} is "none", specs and spec-review are skipped and recorded as "no specs", and the plan marks those phases skipped.
-- No paid model call, no live service and no shared resource (a running stack, a shared port or image name) is used without the owner's yes in spend-gate. Record the state before and restore it after. The play-test may need a server or a port: name it in spend-gate.
+- No paid model call, no live service and no shared resource (a running stack, a shared port or image name) is used beyond what spend-gate recorded before the go and the manifest names. Record the state before and restore it after. The play-test may need a server or a port: name it in spend-gate.
 - A spec status follows its evidence: a new requirement is Proposed, or Decided with the owner's date; it becomes Building when code lands on the branch, and Built only after a merge to main.
 - Optional step field `manifest:` = the gated actions the step may take, by exact name (pushed branch, download, port, spend cap, deleted or overwritten path, spec file updated); omit it when there are none.
 - Every gated action a step may take is listed in that step's `manifest:`; the plan's `## Manifest` collects them and the one "go" approves it; outside the manifest the phase is parked and the owner is asked once, when nothing else can run. A conditional manifest item keeps its condition; the manifest records that the go covers it.
@@ -48,8 +49,7 @@ review: Check only the requirements this task adds or changes, and what they tou
 max_rounds: 3
 
 ### spend-gate [human]
-reads: specs
-review: Does building or testing {feature} need a paid model call, a live service, or a shared resource such as a running stack, a shared port or an image name? If yes: what is used, for how long, what is the cost ceiling, and what restores the state afterwards? Reply "not needed" if none. A "go" is not a yes.
+review: Asked at Preflight, before the go. Does building or testing {feature} need a paid model call, a live service, or a shared resource such as a running stack, a shared port or an image name? If yes: what is used, for how long, what is the cost ceiling (the spend cap), and what restores the state afterwards? Answer "not needed" if none. The cap, service and port go in the manifest, and the go approves them; spend over the cap parks the phase.
 
 ### implement [agent]
 do: In the worktree, build {feature} to the reviewed specs (or to the owner's description if there are no specs). Use a paid call, a live service or a shared resource only as spend-gate allowed. Write a test for each new requirement id, keep the code to the project's conventions, run {test_command}, and commit on feature/{slug} with messages that name the requirement ids.
@@ -87,7 +87,7 @@ max_rounds: 3
 
 ### playtest [agent]
 executor: inline
-do: If {playtest} is "none", record "no play-test" and finish. Otherwise start what the play-test needs (for example a dev server) only as spend-gate allowed, run {playtest} on the final commit for at least one full session, and fix every bug it finds with a test and a commit on feature/{slug}; a change to a spec number or a new rule goes to the owner first. Run it once more, then stop everything it started.
+do: If {playtest} is "none", record "no play-test" and finish. Otherwise start what the play-test needs (for example a dev server) only as spend-gate allowed, run {playtest} on the final commit for at least one full session, and fix every bug it finds with a test and a commit on feature/{slug}; a change to a spec number or a new rule is the owner's decision: do not make it, write it under `## Review at end`. Run it once more, then stop everything it started.
 manifest: the port and server that spend-gate names for the play-test (omit if spend-gate said "not needed")
 outputs: @@HOME@@/apps/ai-console/tmp/{slug}/playtest.md
 done when: The play-test ran on the final commit, each problem it found is fixed with a test or listed with the reason, the last run is clean or its leftovers are listed, nothing it started is still running, {test_command} passes and the worktree is clean.

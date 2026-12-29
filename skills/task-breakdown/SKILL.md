@@ -1,7 +1,7 @@
 ---
 name: task-breakdown
 description: Turn a job (spec, plan doc, rough notes, or the current conversation) into the SMALLEST safe task-orchestrate plan — one `.orchestrate/tasks/{ID}.md` file of right-sized units, most of them a single phase — so a later task-orchestrate run executes the whole job. Use when the user says "break this down into a task plan", "turn this spec into a task-orchestrate plan", "decompose this job for orchestrate to execute", "plan and orchestrate this", or "split this work into phases for /orch". This is the multi-unit decomposer + task-plan writer. Investigation, Challenge and Verify phases are added only where a unit's risk or unknowns earn them, because task-orchestrate already critiques every phase and reviews the finished task. Never starts execution — writes the plan and stops at the orchestrate go-gate.
-version: 4.0.0
+version: 4.1.0
 investigation_model_tier: sonnet
 decomposition_model_tier: sonnet
 ---
@@ -38,7 +38,7 @@ Plan. Add siblings only for these reasons:
 | Add | Only when | Why it earns its cost |
 |-----|-----------|-----------------------|
 | `<ID>-INV` (read-only, writes a plan artifact) | The approach depends on something not yet known that must be read or measured (a count, an unfamiliar subsystem, a choice between designs). If the job text already fixes the approach, skip it. | IMPL can't be specified without the answer. |
-| `<ID>-CHALLENGE` (fresh-context refutation of the INV plan) | An INV plan exists and being wrong is costly: gated/irreversible/shared-infra work, or INV chose between materially different designs. A gated IMPL with a known fix needs none; its review-script checkpoint is the check. | An adversarial second look is cheap next to a bad mutation. Amends the plan artifact for a fixable gap; fails ❌ into task-orchestrate's `needs_human` if the gap needs a human; never a second ask-flow. |
+| `<ID>-CHALLENGE` (fresh-context refutation of the INV plan) | An INV plan exists and being wrong is costly: gated/irreversible/shared-infra work, or INV chose between materially different designs. A gated IMPL with a known fix needs none; its review script is the check. | An adversarial second look is cheap next to a bad mutation. Amends the plan artifact for a fixable gap; fails ❌ into task-orchestrate's `needs_human` if the gap needs a human; never a second ask-flow. |
 | `<ID>-VERIFY` | The result lives outside the diff and the critic can't see it (live system state, a deploy, data in a DB). | Fresh eyes on state, not code. Code-only units rely on the critic + Completion review. |
 
 Two units that share files or one Test Plan are one unit. If the plan exceeds ~12 phases, merge
@@ -117,9 +117,9 @@ quality in a measured test and cost 1.5x to 1.7x as much (`security-reviewer` wa
 `mode: auto` by default. `mode: gated` only if some Implementation phase *performs* a destructive
 op (`rm -rf`, `DROP`/`DELETE`/`TRUNCATE`, force-push), a Kubernetes/helm mutation, an email/Slack
 post, a deploy, or the user asked for gating. A phase that merely mentions a risky op doesn't count.
-Gated means a pause at every checkpoint, so gate only on real work. A gated IMPL stops at a review
-artifact (write the mutating command to `~/apps/ai-console/tmp/kube-cmd-*.sh`; `/tmp` is blocked
-here) and does not run the risky step.
+Gating adds no stops: every gated action goes in `## Manifest`, the one "go" approves it, and an action
+outside it parks its phase. A live Kubernetes/helm mutation still goes to a review script
+(`~/apps/ai-console/tmp/kube-cmd-*.sh`; `/tmp` is blocked here), listed or not.
 
 ## Step 5 — Write the task file and register it
 
@@ -147,6 +147,9 @@ source: task-breakdown
 ## Out of Scope
 - <job-wide prohibitions, or omit the section>
 
+## Manifest
+- <every gated action by exact name: pushed branch, download, port, spend cap, deleted or overwritten path, spec file updated; or "none">
+
 ## Wiki Context
 <verbatim pack from Step 1, or "(unavailable — proceeded without it)">
 
@@ -170,10 +173,13 @@ single job-level check; do not add a second aggregate.
 phase's own criteria, and the Goal is reachable from the phases together. Fix gaps by adjusting a
 phase now; if closing a gap needs a human decision, ask (Step 1).
 
-## Step 6 — Present, then STOP at the go-gate
+## Step 6 — Preflight, present, then STOP at the go-gate
 
-Print a compact table (phase, stage, title, executor, depends on), the overlap warning if any, and
-a one-line recommended next step. Then print exactly:
+Run task-orchestrate's **Preflight** (Plan Presentation): per phase, check read-only what can be checked,
+put every gated action in `## Manifest`, ask the critical questions now, and write `## Preflight` into the plan.
+
+Print a compact table (phase, stage, title, executor, depends on), the overlap warning if any, the
+`decided:` lines, the manifest, the preflight answers and a one-line recommended next step. Then print exactly:
 
 ```
 Task plan {ID} written to .orchestrate/tasks/{ID}.md and registered in project.md — status:

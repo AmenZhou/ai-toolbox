@@ -322,9 +322,9 @@ for t in deck feature skill; do
   file_has "$TPL_DIR/$t.md" 'Optional step field `manifest:`' "R2r2 R11 template $t has the manifest: field"
   file_has "$TPL_DIR/$t.md" "the plan's \`## Manifest\` collects them" "R2r2 R11 template $t maps manifest lines to ## Manifest"
 done
-file_has "$TPL_DIR/deck.md" '^version: 7$' "R2r2 R11 deck template is version 7"
-file_has "$TPL_DIR/feature.md" '^version: 5$' "R2r2 R11 feature template is version 5"
-file_has "$TPL_DIR/skill.md" '^version: 4$' "R2r2 R11 skill template is version 4"
+file_has "$TPL_DIR/deck.md" '^version: 8$' "R2r2 R11 deck template is version 8"
+file_has "$TPL_DIR/feature.md" '^version: 6$' "R2r2 R11 feature template is version 6"
+file_has "$TPL_DIR/skill.md" '^version: 5$' "R2r2 R11 skill template is version 5"
 skill_has '\*\*Write\*\* at Step C, for ✅ and ⚠️ alike' "R2r2 ledger: written at Step C for pass and partial alike"
 
 # Review round 3 fixes (task 20261226-015654)
@@ -464,6 +464,14 @@ echo ""
 echo "4d. No pauses mid-run, preflight before the go"
 skill_lacks '[Ss]ession [Bb]udget|BUDGET|SELF_CHECKPOINT|checkpoint-on-stop' "no session budget, self-yield or checkpoint hook"
 skill_lacks 'Permission Check' "no Permission Check"
+for t in deck feature skill; do
+  if grep -qE 'start the question with `\[owner-gate\]`|A "go" is not a yes|goes to the owner first' "$TPL_DIR/$t.md"; then fail "template $t: no mid-run ask"; else ok "template $t: no mid-run ask"; fi
+done
+file_has "$TPL_DIR/deck.md" 'Asked in the end review' "deck: spec approval and review are asked in the end review"
+file_has "$TPL_DIR/feature.md" 'Asked at Preflight, before the go' "feature: spend question is asked before the go"
+file_has "$TPL_DIR/skill.md" 'needs: owner answer to human-review' "skill: install and publish wait for the end-review answer"
+file_has "$WF_SRC" 'never stops or parks the run' "task-workflow: a human step never stops or parks"
+if grep -q 'holds a yes for every human step' "$WF_SRC"; then fail "task-workflow: no yes required for every human step"; else ok "task-workflow: no yes required for every human step"; fi
 skill_has '^### Preflight \(before the go\)' "Plan Presentation has a Preflight step"
 for item in 'open questions' 'required inputs' 'logins and credentials' 'connectors \(MCP\)' 'downloads$' 'ports$' 'spend cap$' 'gated actions \(see'; do
   skill_has "^- $item" "Preflight lists per phase: ${item%% *}"
